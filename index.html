@@ -5817,6 +5817,11 @@ var Sync = (function () {
   var NTF_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 10-12 0c0 5-2 6.5-2 6.5h16S18 13 18 8"/><path d="M10.3 20a2 2 0 003.4 0"/></svg>';
   var ZK_REM = [['pm', 'أذكار الصباح', 'adhkar_pm'], ['ev', 'أذكار المساء', 'adhkar_ev'], ['sleep', 'أذكار النوم', 'adhkar_sleep']];
 
+  function inApp() {
+    if (window.Android && typeof window.Android === 'object') return true;
+    var ua = navigator.userAgent || '';
+    return /Plan90/i.test(ua) || /; wv\)/i.test(ua) && /Plan90/i.test(ua);
+  }
   function ntfPerm() {
     var AN = window.Android;
     if (AN && typeof AN.state === 'function') {
@@ -5837,7 +5842,14 @@ var Sync = (function () {
         : { k: 'off', word: 'مش مفعّلة', hint: 'الجهاز مسموح، بس التذكير متوقف. دوس الزرار وشغّله.' };
     }
     if (p === 'denied') return { k: 'denied', word: 'مرفوضة', hint: 'الإشعارات مقفولة من إعدادات الجهاز. الزرار تحت بيفتحها.' };
-    if (p === 'unsupported') return { k: 'off', word: 'مش مفعّلة', hint: 'المتصفح ده مش بيدعم الإشعارات، فالتذكير مش هيشتغل هنا.' };
+    if (p === 'unsupported') {
+      if (inApp()) {
+        return M.notif.on
+          ? { k: 'on', word: 'مفعّلة', hint: 'التطبيق هو اللي بيبعت التذكيرات، والمفاتيح اللي تحت هي اللي بتشغّلها وتوقّفها.' }
+          : { k: 'off', word: 'مش مفعّلة', hint: 'التطبيق هو اللي بيبعت التذكيرات. شغّل الإشعارات والمفاتيح اللي تحت، والتطبيق هيبعت التذكير في وقته.' };
+      }
+      return { k: 'off', word: 'مش مفعّلة', hint: 'المتصفح ده مش بيدعم الإشعارات، فالتذكير مش هيشتغل هنا.' };
+    }
     return { k: 'off', word: 'مش مفعّلة', hint: 'دوس الزرار مرة واحدة، واسمح بالإشعارات لما تظهر.' };
   }
   function zkTime(key, s) {
