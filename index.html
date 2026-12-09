@@ -5820,6 +5820,7 @@ var Sync = (function () {
     var ua = navigator.userAgent || '';
     return /Plan90/i.test(ua) || /; wv\)/i.test(ua) && /Plan90/i.test(ua);
   }
+  var LASTPERM = null;
   function ntfPerm() {
     var AN = window.Android;
     if (AN && typeof AN.state === 'function') {
@@ -5829,6 +5830,7 @@ var Sync = (function () {
       var n = (st && st.notifications) ? String(st.notifications) : '';
       if (n) return n;
     }
+    if (LASTPERM) return LASTPERM;
     if (!('Notification' in window)) return 'unsupported';
     return Notification.permission;
   }
@@ -5875,15 +5877,43 @@ var Sync = (function () {
     return h;
   }
 
+  var ntfPoll = null, ntfLastPerm = null;
+  function ntfWaitForAnswer() {
+    ntfLastPerm = ntfPerm();
+    if (ntfPoll) clearInterval(ntfPoll);
+    var tries = 0;
+    ntfPoll = setInterval(function () {
+      tries++;
+      var p = ntfPerm();
+      if (p !== ntfLastPerm) { ntfLastPerm = p; render(); }
+      if (p === 'granted' || p === 'denied' || tries > 15) { clearInterval(ntfPoll); ntfPoll = null; }
+    }, 900);
+  }
   function ntfAsk() {
     var AN = window.Android;
+    if (AN && typeof AN.requestNotifPermission === 'function') {
+      var r = null;
+      try { r = AN.requestNotifPermission(); } catch (e) { r = null; }
+      if (typeof r === 'string' && (r === 'granted' || r === 'denied')) { LASTPERM = r; render(); return; }
+      if (r === 'settings' || r === 'requesting' || (r && typeof r.then === 'function')) {
+        if (r && typeof r.then === 'function') { try { r.then(function (v) { if (typeof v === 'string' && v) LASTPERM = v; ntfWaitForAnswer(); }).catch(ntfWaitForAnswer); } catch (e2) { ntfWaitForAnswer(); } }
+        else ntfWaitForAnswer();
+        render();
+        return;
+      }
+      if (r === 'error' || r === null || r === undefined) { render(); return; }
+      ntfWaitForAnswer();
+      return;
+    }
     if (AN && typeof AN.requestNotifications === 'function') {
       try { AN.requestNotifications(); } catch (e) {}
       setTimeout(function () { render(); }, 800);
       return;
     }
     if ('Notification' in window && Notification.permission === 'default') {
-      Notification.requestPermission().then(function () { render(); }).catch(function () {});
+      try {
+        Notification.requestPermission().then(function (v) { if (typeof v === 'string' && v) LASTPERM = v; render(); }).catch(function () { render(); });
+      } catch (e3) { render(); }
       return;
     }
     render();
@@ -5948,6 +5978,15 @@ var Sync = (function () {
   setInterval(remindTick, 60000);
   setTimeout(remindTick, 5000);
 
+  document.addEventListener('plan90:notif', function (e) {
+    var st = e && e.detail && e.detail.state;
+    if (typeof st === 'string' && st) LASTPERM = st;
+    render();
+  });
+  window.Plan90NotifChanged = function (st) {
+    if (typeof st === 'string' && st) LASTPERM = st;
+    render();
+  };
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
