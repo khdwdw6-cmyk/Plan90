@@ -5820,7 +5820,7 @@ var Sync = (function () {
   function rsave() { try { localStorage.setItem(RKEY, JSON.stringify(RM)); } catch (e) {} }
 
   var NTF_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 10-12 0c0 5-2 6.5-2 6.5h16S18 13 18 8"/><path d="M10.3 20a2 2 0 003.4 0"/></svg>';
-  var ZK_REM = [['pm', 'أذكار الصباح', 'adhkar_pm'], ['ev', 'أذكار المساء', 'adhkar_ev'], ['sleep', 'أذكار النوم', 'adhkar_sleep'], ['qd', 'سؤال اليوم', 'question_daily', 540], ['hd', 'حديث اليوم', 'hadith_daily', 1230]];
+  var ZK_REM = [['pm', 'أذكار الصباح', 'adhkar_pm'], ['ev', 'أذكار المساء', 'adhkar_ev'], ['sleep', 'أذكار النوم', 'adhkar_sleep'], ['qd', 'سؤال اليوم', 'question_daily'], ['hd', 'حديث اليوم', 'hadith_daily', 1230]];
 
   function inApp() {
     if (window.Android && typeof window.Android === 'object') return true;
@@ -5877,7 +5877,8 @@ var Sync = (function () {
     h += '<div class="ntf-sub"><div class="sh">تذكير الأذكار<small>بمواعيد جدول اليوم</small></div>';
     for (var i = 0; i < ZK_REM.length; i++) {
       var z = ZK_REM[i], t = zkTime(z[2], s);
-      if (!t && z[3] != null) t = (z[0] === 'qd' && M.notif.mode === 'custom' && hm2min(M.notif.time) != null) ? fmt(hm2min(M.notif.time)) : fmt(z[3]);
+      if (!t && z[0] === 'qd') { var qm = hm2min(notifTimeFor(s)); if (qm != null) t = fmt(qm); }
+      if (!t && z[3] != null) t = fmt(z[3]);
       h += '<div class="msw"><span>' + z[1] + '<em>' + (t ? 'الساعة ' + t : 'مش في جدول اليوم ده') + '</em></span>' +
         '<button class="mtoggle" data-zkrem="' + z[0] + '" aria-pressed="' + (RM[z[0]] ? 'true' : 'false') + '" aria-label="تذكير ' + z[1] + '"></button></div>';
     }
@@ -5983,8 +5984,8 @@ var Sync = (function () {
     }
     var qk = s + '|q';
     if (RM.qd && !RM.fired[qk]) {
-      var tm = (M.notif.mode === 'custom' && hm2min(M.notif.time) != null) ? hm2min(M.notif.time) : 540;
-      if (now >= tm && now <= tm + 45) {
+      var tm = hm2min(notifTimeFor(s));
+      if (tm != null && now >= tm && now <= tm + 45) {
         var q = qOf(todayQ());
         RM.fired[qk] = 1; dirty = true;
         ntfShow('سؤال النهاردة · اليوم ' + ar(dayNum(todayQ())), q ? q.q : 'افتح الخطة');
