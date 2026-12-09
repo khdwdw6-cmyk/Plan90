@@ -832,6 +832,41 @@ table.adm td{padding:10px;border-bottom:1px solid rgba(230,251,246,.08);font-var
 .adh-pill.on .d{background:var(--emerald);box-shadow:0 0 10px rgba(6,214,160,.9);animation:adhEq .9s ease-in-out infinite}
 .adh-pill:active{background:rgba(230,251,246,.13)}
 
+/* كارت «الإشعارات وتذكير الأذكار» في شاشة النهاردة */
+.ntf-card{margin:12px 18px 0;padding:14px 14px 13px;border-radius:20px;
+  border:1px solid rgba(230,251,246,.17);
+  background:linear-gradient(160deg,rgba(6,214,160,.15),rgba(4,26,22,.66));
+  box-shadow:var(--shadow),0 1px 0 rgba(230,251,246,.07) inset;
+  -webkit-backdrop-filter:var(--glass);backdrop-filter:var(--glass)}
+.ntf-top{display:flex;align-items:center;gap:10px}
+.ntf-ic{flex:0 0 36px;height:36px;border-radius:12px;display:grid;place-items:center;
+  background:rgba(6,214,160,.17);color:var(--emerald)}
+.ntf-ic svg{width:19px;height:19px}
+.ntf-hd{flex:1 1 auto;min-width:0}
+.ntf-hd b{display:block;font-size:14.5px;color:var(--ink);font-weight:600}
+.ntf-hd span{display:block;font-size:11.5px;line-height:1.6;color:var(--muted);margin-top:2px}
+.ntf-word{flex:0 0 auto;padding:7px 13px;border-radius:999px;font-family:var(--font-body);
+  font-size:13px;font-weight:700;border:1px solid rgba(230,251,246,.22);
+  background:rgba(230,251,246,.05);color:var(--ink2);white-space:nowrap}
+.ntf-word.on{background:linear-gradient(180deg,#12E7B2,#06D6A0);color:var(--brunswick-ink);border-color:transparent}
+.ntf-word.denied{background:rgba(255,120,90,.17);border-color:rgba(255,120,90,.46);color:#FFD3C7}
+.ntf-btn{display:block;width:100%;min-height:54px;margin-top:13px;border:0;border-radius:16px;
+  font-family:var(--font-body);font-size:16px;font-weight:700;cursor:pointer;
+  background:linear-gradient(180deg,#12E7B2 0%,#06D6A0 55%,#05BE8D 100%);
+  color:var(--brunswick-ink);
+  box-shadow:0 14px 26px rgba(6,214,160,.26),0 1px 0 rgba(255,255,255,.28) inset}
+.ntf-btn.sec{background:rgba(255,255,255,.045);border:1px solid rgba(230,251,246,.24);
+  color:var(--ink);box-shadow:none;font-weight:600;font-size:14.5px;min-height:48px}
+.ntf-btn:active{transform:scale(.99)}
+.ntf-hint{font-size:11.5px;line-height:1.75;color:var(--muted);margin-top:9px}
+.ntf-hint b{color:var(--emerald)}
+.ntf-sub{margin-top:14px;padding-top:13px;border-top:1px solid rgba(230,251,246,.10)}
+.ntf-sub .sh{font-size:12.5px;color:var(--ink);font-weight:600;margin-bottom:2px}
+.ntf-sub .sh small{font-weight:400;font-size:11px;color:var(--muted);margin-inline-start:6px}
+.ntf-sub .msw{padding:10px 0 2px}
+.ntf-sub .msw span{font-size:13px;color:var(--ink)}
+.ntf-sub .msw em{font-style:normal;display:block;font-size:11px;color:var(--muted);margin-top:3px}
+
 /* وميض كارت الصلاة لما الدوسة على إشعار التطبيق تفتح اليوم */
 .adh-hit{outline:2px solid rgba(6,214,160,.75);outline-offset:3px;
   box-shadow:0 0 0 7px rgba(6,214,160,.14),0 0 26px rgba(6,214,160,.35),var(--shadow);
@@ -931,6 +966,13 @@ body.is-offline #view{padding-bottom:92px}
 .task.dragging .grip{opacity:1;color:var(--emerald)}
 .task.dragph{animation:none!important;background:rgba(6,214,160,.10);border:1px dashed rgba(6,214,160,.45);
   border-radius:0;margin:0;padding:0!important;box-shadow:inset 0 0 0 1px rgba(6,214,160,.06)}
+.task.orddrag{position:relative;z-index:125;transition:none!important;animation:none!important;
+  border-color:rgba(6,214,160,.55)!important;box-shadow:0 18px 40px rgba(0,0,0,.55)!important;
+  background:var(--card)!important;border-radius:14px;opacity:.99}
+.task.orddrag .grip{opacity:1;color:var(--emerald)}
+.ordline{position:fixed;left:18px;right:18px;height:2px;border-radius:2px;z-index:130;pointer-events:none;
+  background:linear-gradient(90deg,rgba(6,214,160,0),var(--emerald),rgba(6,214,160,0));
+  box-shadow:0 0 12px rgba(6,214,160,.75)}
 body.ordmode{-webkit-user-select:none;user-select:none;overflow-x:hidden}
 </style>
 </head>
@@ -4962,6 +5004,7 @@ var Sync = (function () {
     }).join('') + '</div>';
 
     h += adhanCardHTML();
+    if (!isOther) h += notifCardHTML(s);
     h += hadithDayCardHTML(s);
 
     h += '<div class="sec"><div class="sec-head"><h2>إيه اللي عليك النهاردة</h2><span class="meta">' +
@@ -5399,7 +5442,12 @@ var Sync = (function () {
       '</div><div class="sec center" style="padding-bottom:34px"><span class="muted" style="font-size:11.5px">النص منقول من صورة البوستر</span></div>';
   }
 
-  /* ---- سحب وإفلات ترتيب المهام ---- */
+  /* ---- سحب وإفلات ترتيب المهام ----
+     الصف بيتحرك بـtransform وهو في مكانه في الليستة: مفيش نقل للـDOM ولا
+     تغيير في مكان عنصر اللمس، عشان المتصفح ميبطّلش السحب (pointercancel)
+     زي ما بيحصل لما الصف بيتنقل لـbody. والخط الأخضر بيوضّح مكان النزول.
+     السحب بيتابع من pointermove وtouchmove مع بعض، فلو واحد فيهم وقف
+     التاني بيكمّل. */
   var DRAG = null;
 
   function upTo(el, sel) {
@@ -5415,6 +5463,7 @@ var Sync = (function () {
     if (!list) return;
     Array.prototype.forEach.call(list.querySelectorAll('.grip'), function (h) {
       h.addEventListener('pointerdown', function (e) { ordDown(e, h); });
+      h.addEventListener('touchstart', function (e) { ordTouchDown(e, h); }, { passive: false });
       h.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); });
     });
     var rs = document.querySelector('[data-ordreset]');
@@ -5426,57 +5475,98 @@ var Sync = (function () {
     });
   }
 
+  function ordStart(row, y) {
+    var list = document.getElementById('ordlist');
+    if (!row || !list || !row.dataset.tok) return false;
+    var r = row.getBoundingClientRect();
+    var line = document.createElement('div');
+    line.className = 'ordline';
+    line.style.top = (r.bottom - 1) + 'px';
+    document.body.appendChild(line);
+    row.classList.add('orddrag');
+    document.body.classList.add('ordmode');
+    DRAG = { row: row, list: list, seg: row.dataset.seg, y0: y, dy: 0, line: line, before: null, at: -1, moved: false };
+    return true;
+  }
+
+  function ordListen(usePointer) {
+    var d = DRAG;
+    d.mv = function (ev) { ordMoveTo(ev.clientY); };
+    d.tmv = function (ev) {
+      if (!ev.touches || !ev.touches.length) return;
+      if (ev.cancelable) ev.preventDefault();
+      ordMoveTo(ev.touches[0].clientY);
+    };
+    d.up = function () { ordUp(); };
+    d.pc = function (ev) { if (ev && ev.pointerType === 'touch') return; ordUp(); };
+    if (usePointer) {
+      window.addEventListener('pointermove', d.mv, { passive: false });
+      window.addEventListener('pointerup', d.up);
+      window.addEventListener('pointercancel', d.pc);
+    }
+    window.addEventListener('touchmove', d.tmv, { passive: false });
+    window.addEventListener('touchend', d.up);
+    window.addEventListener('touchcancel', d.up);
+  }
+
   function ordDown(e, handle) {
     if (DRAG) return;
     if (e.button != null && e.button !== 0) return;
     var row = upTo(handle, '.task');
-    var list = document.getElementById('ordlist');
-    if (!row || !list || !row.dataset.tok) return;
-    e.preventDefault();
+    if (!row || !row.dataset.tok) return;
+    if (e.cancelable) e.preventDefault();
     e.stopPropagation();
-    var r = row.getBoundingClientRect();
-    var ph = document.createElement('div');
-    ph.className = 'task dragph';
-    ph.style.height = r.height + 'px';
-    list.insertBefore(ph, row);
-    document.body.appendChild(row);   // بره الليستة عشان القايمة بتقص اللي جواها
-    row.classList.add('dragging');
-    row.style.top = r.top + 'px';
-    row.style.left = r.left + 'px';
-    row.style.width = r.width + 'px';
-    row.style.height = r.height + 'px';
-    document.body.classList.add('ordmode');
-    DRAG = { row: row, ph: ph, list: list, seg: row.dataset.seg, off: e.clientY - r.top };
-    DRAG.mv = function (ev) { ordMove(ev); };
-    DRAG.up = function (ev) { ordUp(ev); };
-    window.addEventListener('pointermove', DRAG.mv, { passive: false });
-    window.addEventListener('pointerup', DRAG.up);
-    window.addEventListener('pointercancel', DRAG.up);
+    if (!ordStart(row, e.clientY)) return;
+    ordListen(true);
   }
 
-  function ordMove(e) {
+  function ordTouchDown(e, handle) {
+    if (DRAG) return;
+    var row = upTo(handle, '.task');
+    if (!row || !row.dataset.tok || !e.touches || !e.touches.length) return;
+    if (e.cancelable) e.preventDefault();
+    e.stopPropagation();
+    if (!ordStart(row, e.touches[0].clientY)) return;
+    ordListen(false);
+  }
+
+  function ordMoveTo(y) {
     if (!DRAG) return;
-    e.preventDefault();
-    var d = DRAG, y = e.clientY;
-    d.row.style.top = (y - d.off) + 'px';
+    var d = DRAG, i, rc;
     var H = window.innerHeight;
     if (y < 96) window.scrollBy(0, -14);
     else if (y > H - 120) window.scrollBy(0, 14);
-    var sib = [];
-    Array.prototype.forEach.call(d.list.children, function (el) {
-      if (el !== d.row && el !== d.ph && el.dataset && el.dataset.seg === d.seg) sib.push(el);
-    });
-    var before = null, i, rc;
-    for (i = 0; i < sib.length; i++) {
-      rc = sib[i].getBoundingClientRect();
-      if (y < rc.top + rc.height / 2) { before = sib[i]; break; }
+    var sibs = [], box = d.row.getBoundingClientRect();
+    var curTop = box.top - d.dy;                 // مكان الصف الأصلي من غير الإزاحة
+    for (i = 0; i < d.list.children.length; i++) {
+      var el = d.list.children[i];
+      if (el === d.row) continue;
+      if (el.dataset && el.dataset.seg === d.seg) sibs.push(el);
     }
-    if (before) {
-      if (d.ph.nextSibling !== before || d.ph.parentNode !== d.list) d.list.insertBefore(d.ph, before);
-    } else if (sib.length) {
-      var last = sib[sib.length - 1];
-      if (last.nextSibling !== d.ph) d.list.insertBefore(d.ph, last.nextSibling);
+    /* الإزاحة محصورة جوه مقطع المهام بتاعه: مش بيتعدّى الصلاوات والمواعيد الثابتة */
+    var dy = y - d.y0;
+    if (sibs.length) {
+      var lo = sibs[0].getBoundingClientRect().top - curTop;
+      var hi = sibs[sibs.length - 1].getBoundingClientRect().bottom - box.height - curTop;
+      if (dy > hi) dy = hi;
+      if (dy < lo) dy = lo;
     }
+    if (Math.abs(dy) > 3) d.moved = true;
+    d.dy = dy;
+    d.row.style.transform = 'translateY(' + dy + 'px)';
+    var center = curTop + dy + box.height / 2;
+    var before = null;
+    for (i = 0; i < sibs.length; i++) {
+      rc = sibs[i].getBoundingClientRect();
+      if (center <= rc.top + rc.height / 2 + 0.5) { before = sibs[i]; break; }
+    }
+    d.before = before;
+    d.at = before ? sibs.indexOf(before) : sibs.length;
+    var ly;
+    if (before) ly = before.getBoundingClientRect().top - 2;
+    else if (sibs.length) ly = sibs[sibs.length - 1].getBoundingClientRect().bottom - 2;
+    else ly = box.bottom;
+    d.line.style.top = ly + 'px';
   }
 
   function ordUp() {
@@ -5484,11 +5574,23 @@ var Sync = (function () {
     var d = DRAG; DRAG = null;
     window.removeEventListener('pointermove', d.mv, { passive: false });
     window.removeEventListener('pointerup', d.up);
-    window.removeEventListener('pointercancel', d.up);
+    window.removeEventListener('pointercancel', d.pc);
+    window.removeEventListener('touchmove', d.tmv, { passive: false });
+    window.removeEventListener('touchend', d.up);
+    window.removeEventListener('touchcancel', d.up);
     document.body.classList.remove('ordmode');
-    d.row.classList.remove('dragging');
-    d.row.style.cssText = '';
-    if (d.ph.parentNode) d.ph.parentNode.replaceChild(d.row, d.ph);
+    d.row.classList.remove('orddrag');
+    d.row.style.transform = '';
+    if (d.line.parentNode) d.line.parentNode.removeChild(d.line);
+    if (!d.moved) return;                       // دوسة من غير سحب: مفيش تغيير
+    var sibs = [], i;
+    for (i = 0; i < d.list.children.length; i++) {
+      var el = d.list.children[i];
+      if (el === d.row) continue;
+      if (el.dataset && el.dataset.seg === d.seg) sibs.push(el);
+    }
+    if (d.before) d.list.insertBefore(d.row, d.before);
+    else if (sibs.length) d.list.insertBefore(d.row, sibs[sibs.length - 1].nextSibling);
     var toks = [];
     Array.prototype.forEach.call(d.list.children, function (el) {
       if (el.dataset && el.dataset.tok) toks.push(el.dataset.tok);
@@ -5693,6 +5795,172 @@ var Sync = (function () {
     }
     return 'الإشعارات لسه مش مفعّلة على الجهاز ده.';
   }
+
+  /* ==================== كارت «الإشعارات» + تذكير الأذكار ====================
+     الكارت بيظهر في شاشة «النهاردة» (صفحة الخطة) تحت كارت الأذان مباشرة:
+     حالة الإشعارات بكلمة واحدة، وزرار واحد يفعّلها، وتحته تذكير الأذكار.
+     مفتاح جديد: plan90.remind.v1 (تذكير الأذكار + آخر مرة اتذكّر فيها).
+     مفتاح الإشعارات القديم (plan90.motivation.v1) زي ما هو — بنقرا منه M.notif
+     وبنكتب فيه، عشان تاب «التحفيز» والكارت يفضلوا متفقين.
+     ========================================================================== */
+  var RKEY = 'plan90.remind.v1';
+  var RM = { pm: false, ev: false, sleep: false, fired: {} };
+  try {
+    var rraw = JSON.parse(localStorage.getItem(RKEY) || 'null');
+    if (rraw && typeof rraw === 'object') {
+      RM.pm = !!rraw.pm; RM.ev = !!rraw.ev; RM.sleep = !!rraw.sleep;
+      if (rraw.fired && typeof rraw.fired === 'object') RM.fired = rraw.fired;
+    }
+  } catch (e) {}
+  function rsave() { try { localStorage.setItem(RKEY, JSON.stringify(RM)); } catch (e) {} }
+
+  var NTF_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 10-12 0c0 5-2 6.5-2 6.5h16S18 13 18 8"/><path d="M10.3 20a2 2 0 003.4 0"/></svg>';
+  var ZK_REM = [['pm', 'أذكار الصباح', 'adhkar_pm'], ['ev', 'أذكار المساء', 'adhkar_ev'], ['sleep', 'أذكار النوم', 'adhkar_sleep']];
+
+  function ntfPerm() {
+    var AN = window.Android;
+    if (AN && typeof AN.state === 'function') {
+      var st = null;
+      try { st = AN.state(); } catch (e) { st = null; }
+      if (typeof st === 'string') { try { st = JSON.parse(st); } catch (e2) { st = null; } }
+      var n = (st && st.notifications) ? String(st.notifications) : '';
+      if (n) return n;
+    }
+    if (!('Notification' in window)) return 'unsupported';
+    return Notification.permission;
+  }
+  function ntfStatus() {
+    var p = ntfPerm();
+    if (p === 'granted') {
+      return M.notif.on
+        ? { k: 'on', word: 'مفعّلة', hint: 'الإشعارات شغالة على الجهاز ده.' }
+        : { k: 'off', word: 'مش مفعّلة', hint: 'الجهاز مسموح، بس التذكير متوقف. دوس الزرار وشغّله.' };
+    }
+    if (p === 'denied') return { k: 'denied', word: 'مرفوضة', hint: 'الإشعارات مقفولة من إعدادات الجهاز. الزرار تحت بيفتحها.' };
+    if (p === 'unsupported') return { k: 'off', word: 'مش مفعّلة', hint: 'المتصفح ده مش بيدعم الإشعارات، فالتذكير مش هيشتغل هنا.' };
+    return { k: 'off', word: 'مش مفعّلة', hint: 'دوس الزرار مرة واحدة، واسمح بالإشعارات لما تظهر.' };
+  }
+  function zkTime(key, s) {
+    var list = blocksOf(s), b = null;
+    for (var i = 0; i < list.length; i++) if (list[i].k === key) { b = list[i]; break; }
+    return (b && b.s != null) ? fmt(b.s) : '';
+  }
+  function notifCardHTML(s) {
+    var st = ntfStatus(), h = '';
+    h += '<div class="ntf-card" id="ntfCard">' +
+      '<div class="ntf-top"><span class="ntf-ic">' + NTF_ICO + '</span>' +
+      '<div class="ntf-hd"><b>الإشعارات</b><span>تذكير بسؤال اليوم وبالأذكار</span></div>' +
+      '<span class="ntf-word ' + st.k + '">' + st.word + '</span></div>';
+    if (st.k === 'on') h += '<button class="ntf-btn sec" data-ntf="off">إيقاف الإشعارات</button>';
+    else if (st.k === 'denied') h += '<button class="ntf-btn" data-ntf="settings">افتح إعدادات الإشعارات</button>';
+    else h += '<button class="ntf-btn" data-ntf="on">فعّل الإشعارات</button>';
+    h += '<div class="ntf-hint" id="ntfHint">' + st.hint + '</div>';
+    h += '<div class="ntf-sub"><div class="sh">تذكير الأذكار<small>بمواعيد جدول اليوم</small></div>';
+    for (var i = 0; i < ZK_REM.length; i++) {
+      var z = ZK_REM[i], t = zkTime(z[2], s);
+      h += '<div class="msw"><span>' + z[1] + '<em>' + (t ? 'الساعة ' + t : 'مش في جدول اليوم ده') + '</em></span>' +
+        '<button class="mtoggle" data-zkrem="' + z[0] + '" aria-pressed="' + (RM[z[0]] ? 'true' : 'false') + '" aria-label="تذكير ' + z[1] + '"></button></div>';
+    }
+    h += '</div></div>';
+    return h;
+  }
+
+  function ntfAsk() {
+    var AN = window.Android;
+    if (AN && typeof AN.requestNotifications === 'function') {
+      try { AN.requestNotifications(); } catch (e) {}
+      setTimeout(function () { render(); }, 800);
+      return;
+    }
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission().then(function () { render(); }).catch(function () {});
+      return;
+    }
+    render();
+  }
+  function ntfSettingsHint() {
+    var AN = window.Android, names = ['openNotificationSettings', 'openSettings', 'openAppSettings', 'appSettings'];
+    if (AN) {
+      for (var i = 0; i < names.length; i++) {
+        if (typeof AN[names[i]] === 'function') { try { AN[names[i]](); return; } catch (e) {} }
+      }
+    }
+    var el = document.getElementById('ntfHint');
+    if (el) el.innerHTML = 'الإشعارات مقفولة من إعدادات الجهاز. افتح <b>إعدادات التطبيق ← الإشعارات</b> واسمح بيها، وبعدها ارجع هنا.';
+  }
+  function ntfShow(title, body) {
+    var AN = window.Android;
+    if (AN && typeof AN.notify === 'function') { try { AN.notify(title, body); return true; } catch (e) {} }
+    if (!('Notification' in window) || Notification.permission !== 'granted') return false;
+    var opts = { body: body, dir: 'rtl', lang: 'ar', tag: 'plan90-remind' };
+    try {
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+        navigator.serviceWorker.getRegistration().then(function (reg) {
+          if (reg && reg.showNotification) reg.showNotification(title, opts);
+          else { try { new Notification(title, opts); } catch (e) {} }
+        }).catch(function () { try { new Notification(title, opts); } catch (e) {} });
+      } else { new Notification(title, opts); }
+      return true;
+    } catch (e) { return false; }
+  }
+  function remindTick() {
+    if (!M.notif.on) return;
+    if (ntfPerm() !== 'granted') return;
+    var s = todayISO(), i, j;
+    if (!inPlan(s)) return;
+    var keep = {};
+    for (var kk in RM.fired) if (kk.indexOf(s + '|') === 0) keep[kk] = RM.fired[kk];
+    RM.fired = keep;
+    var now = nowMin(), blocks = blocksOf(s), dirty = false;
+    for (i = 0; i < blocks.length; i++) {
+      var b = blocks[i], g = null;
+      for (j = 0; j < ZK_REM.length; j++) if (ZK_REM[j][2] === b.k) g = ZK_REM[j][0];
+      if (!g || !RM[g] || b.s == null) continue;
+      var fk = s + '|' + g;
+      if (RM.fired[fk]) continue;
+      if (now >= b.s && now <= b.s + 45) {
+        RM.fired[fk] = 1; dirty = true;
+        ntfShow(b.label, 'وقت ' + b.label + ' — افتح تبويب الأذكار في الخطة.');
+      }
+    }
+    var qk = s + '|q';
+    if (!RM.fired[qk]) {
+      var t = notifTimeFor(s), hm = String(t || '').split(':');
+      var tm = (parseInt(hm[0], 10) || 0) * 60 + (parseInt(hm[1], 10) || 0);
+      if (t && now >= tm && now <= tm + 45) {
+        var q = qOf(todayQ());
+        RM.fired[qk] = 1; dirty = true;
+        ntfShow('سؤال النهاردة · اليوم ' + ar(dayNum(todayQ())), q ? q.q : 'افتح الخطة');
+      }
+    }
+    if (dirty) rsave();
+  }
+  setInterval(remindTick, 60000);
+  setTimeout(remindTick, 5000);
+
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var b = t.closest('[data-ntf]');
+    if (b) {
+      e.preventDefault();
+      var act = b.getAttribute('data-ntf');
+      if (act === 'on') { M.notif.on = true; msave(); ntfAsk(); return; }
+      if (act === 'off') { M.notif.on = false; msave(); render(); return; }
+      if (act === 'settings') { ntfSettingsHint(); return; }
+      return;
+    }
+    var z = t.closest('[data-zkrem]');
+    if (z) {
+      e.preventDefault();
+      var g = z.getAttribute('data-zkrem');
+      if (!RM[g] && ntfPerm() === 'denied') { ntfSettingsHint(); return; }
+      RM[g] = !RM[g]; rsave();
+      if (RM[g] && ntfPerm() !== 'granted') { M.notif.on = true; msave(); ntfAsk(); return; }
+      render();
+      return;
+    }
+  });
 
   function motivationView() {
     var t = todayISO(), cur = todayQ(), pend = pendingDays();
