@@ -5958,7 +5958,8 @@ var Sync = (function () {
     if (zt) {
       e.preventDefault();
       var ztk = zt.getAttribute('data-zkrem-test');
-      try { if (window.Android && typeof window.Android.testReminder === 'function') window.Android.testReminder(ztk); } catch (err) {}
+      var ZKT = { adhkar_pm: 'adhkar_morning', adhkar_ev: 'adhkar_evening', adhkar_sleep: 'adhkar_sleep' };
+      try { if (window.Android && typeof window.Android.testReminder === 'function') window.Android.testReminder(ZKT[ztk] || ztk); } catch (err) {}
       return;
     }
     var z = t.closest('[data-zkrem]');
