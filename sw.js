@@ -1,0 +1,123 @@
+/* ============================================================================
+   sw.js — خطة ٩٠ يوم · الأوفلاين
+   نفس اسم الملف القديم (sw.js) عشان يستبدله عند التسجيل، ونفس الـscope: './'
+   ----------------------------------------------------------------------------
+   بيخزّن: index.html (وفيه كل صور الفصول والخطوط والـCSS جوّاه كـdata URI)،
+   وadhan.m4a. مفيش أي تدخّل في طلبات Supabase (rest / auth / storage / realtime)
+   ولا في أي طلب خارج الدومين: الطلبات دي بتروح للشبكة زي ما هي، ومبتتخزنش أبدًا.
+   ========================================================================== */
+'use strict';
+
+var VERSION = 'plan90-v2-2026-12-09b';
+var CORE = [
+  './',
+  './index.html',
+  './adhan.m4a'
+];
+
+/* تسجيل التثبيت: كل ملف لوحده، ولو واحد فشل الباقي بيكمّل */
+self.addEventListener('install', function (e) {
+  e.waitUntil((function () {
+    return caches.open(VERSION).then(function (c) {
+      return Promise.all(CORE.map(function (u) {
+        return c.add(new Request(u, { cache: 'reload' })).catch(function () { /* مش موجود؟ عادي */ });
+      }));
+    }).then(function () { return self.skipWaiting(); });
+  })());
+});
+
+self.addEventListener('activate', function (e) {
+  e.waitUntil((function () {
+    return caches.keys().then(function (keys) {
+      return Promise.all(keys.map(function (k) {
+        return k === VERSION ? null : caches.delete(k);
+      }));
+    }).then(function () { return self.clients.claim(); });
+  })());
+});
+
+/* ---------- مساعدات ---------- */
+function isApi(url) {
+  // Supabase وأي API: ممنوع نلمسه
+  if (/supabase\.(co|in|net)$/i.test(url.hostname)) return true;
+  if (/\/rest\/v1\/|\/auth\/v1\/|\/storage\/v1\/|\/realtime\/v1\/|\/functions\/v1\//.test(url.pathname)) return true;
+  if (/^\/(api|rpc)\//.test(url.pathname)) return true;
+  return false;
+}
+
+function cachePut(req, res) {
+  if (!res || !res.ok || res.type === 'opaque') return res;
+  var copy = res.clone();
+  caches.open(VERSION).then(function (c) { c.put(req, copy); }).catch(function () {});
+  return res;
+}
+
+/* الصفحة: الشبكة الأول، ولو مفيش نت نرجّع النسخة المخزنة — ومفيش صفحة أوفلاين
+   بتمنع الدخول، الصفحة نفسها هي اللي بتفتح وبتقول إنها للقراءة بس. */
+function networkFirst(req) {
+  return fetch(req).then(function (res) {
+    cachePut(req, res);
+    return res;
+  }).catch(function () {
+    return caches.match(req, { ignoreSearch: true }).then(function (hit) {
+      if (hit) return hit;
+      return caches.match('./index.html').then(function (idx) {
+        if (idx) return idx;
+        return caches.match('./');
+      });
+    }).then(function (r) {
+      return r || new Response('', { status: 504, statusText: 'offline' });
+    });
+  });
+}
+
+/* الأصول: من الكاش فورًا وبعدين تحديث في الخلفية */
+function cacheFirst(req) {
+  return caches.match(req).then(function (hit) {
+    var net = fetch(req).then(function (res) { return cachePut(req, res); })
+      .catch(function () { return hit; });
+    return hit || net;
+  });
+}
+
+self.addEventListener('fetch', function (e) {
+  var req = e.request;
+  if (req.method !== 'GET') return;                 // أي POST/PATCH بيروح للشبكة
+
+  var url;
+  try { url = new URL(req.url); } catch (err) { return; }
+  if (url.origin !== self.location.origin) return;  // خارج الدومين: ممنوع التدخّل
+  if (isApi(url)) return;                           // Supabase: ممنوع التدخّل
+  if (url.pathname.slice(-6) === '/sw.js') return;  // ملف الـSW نفسه
+
+  if (req.mode === 'navigate') { e.respondWith(networkFirst(req)); return; }
+  e.respondWith(cacheFirst(req));
+});
+
+/* ---------- إشعارات الموبايل (push) ---------- */
+self.addEventListener('push', function (e) {
+  var data = {};
+  try { data = e.data ? e.data.json() : {}; } catch (err) {
+    try { data = { body: e.data ? e.data.text() : '' }; } catch (e2) { data = {}; }
+  }
+  var title = data.title || 'خطة ٩٠ يوم';
+  var body = data.body || '';
+  if (!body) return;
+  e.waitUntil(self.registration.showNotification(title, {
+    body: body,
+    icon: data.icon || undefined,
+    badge: data.badge || undefined,
+    data: { url: data.url || './' }
+  }));
+});
+
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  var target = (e.notification.data && e.notification.data.url) || './';
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].url.indexOf(self.registration.scope) === 0 && 'focus' in list[i]) return list[i].focus();
+    }
+    if (clients.openWindow) return clients.openWindow(target);
+  }));
+});
