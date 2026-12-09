@@ -4616,6 +4616,11 @@ var Sync = (function () {
     var p = D.prayer[idxOf(s)];
     return p ? { fajr: p[0], dhuhr: p[1], asr: p[2], maghrib: p[3], isha: p[4] } : null;
   }
+  function hm2min(t) {
+    var a = String(t || '').split(':'), h = parseInt(a[0], 10), mi = parseInt(a[1], 10);
+    if (isNaN(h)) return null;
+    return h * 60 + (isNaN(mi) ? 0 : mi);
+  }
   function fmt(m) {
     if (m == null) return '';
     if (m >= 1440) m -= 1440;
@@ -5802,18 +5807,20 @@ var Sync = (function () {
      وبنكتب فيه، عشان تاب «التحفيز» والكارت يفضلوا متفقين.
      ========================================================================== */
   var RKEY = 'plan90.remind.v1';
-  var RM = { pm: false, ev: false, sleep: false, hd: false, fired: {} };
+  var RM = { pm: false, ev: false, sleep: false, qd: true, hd: true, fired: {} };
   try {
     var rraw = JSON.parse(localStorage.getItem(RKEY) || 'null');
     if (rraw && typeof rraw === 'object') {
-      RM.pm = !!rraw.pm; RM.ev = !!rraw.ev; RM.sleep = !!rraw.sleep; RM.hd = !!rraw.hd;
+      RM.pm = !!rraw.pm; RM.ev = !!rraw.ev; RM.sleep = !!rraw.sleep;
+      RM.qd = (rraw.qd === undefined) ? true : !!rraw.qd;
+      RM.hd = (rraw.hd === undefined) ? true : !!rraw.hd;
       if (rraw.fired && typeof rraw.fired === 'object') RM.fired = rraw.fired;
     }
   } catch (e) {}
   function rsave() { try { localStorage.setItem(RKEY, JSON.stringify(RM)); } catch (e) {} }
 
   var NTF_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 10-12 0c0 5-2 6.5-2 6.5h16S18 13 18 8"/><path d="M10.3 20a2 2 0 003.4 0"/></svg>';
-  var ZK_REM = [['pm', 'أذكار الصباح', 'adhkar_pm'], ['ev', 'أذكار المساء', 'adhkar_ev'], ['sleep', 'أذكار النوم', 'adhkar_sleep'], ['hd', 'حديث اليوم', 'hadith_daily', 1230]];
+  var ZK_REM = [['pm', 'أذكار الصباح', 'adhkar_pm'], ['ev', 'أذكار المساء', 'adhkar_ev'], ['sleep', 'أذكار النوم', 'adhkar_sleep'], ['qd', 'سؤال اليوم', 'question_daily', 540], ['hd', 'حديث اليوم', 'hadith_daily', 1230]];
 
   function inApp() {
     if (window.Android && typeof window.Android === 'object') return true;
@@ -5869,7 +5876,8 @@ var Sync = (function () {
     h += '<div class="ntf-hint" id="ntfHint">' + st.hint + '</div>';
     h += '<div class="ntf-sub"><div class="sh">تذكير الأذكار<small>بمواعيد جدول اليوم</small></div>';
     for (var i = 0; i < ZK_REM.length; i++) {
-      var z = ZK_REM[i], t = zkTime(z[2], s) || (z[3] != null ? fmt(z[3]) : '');
+      var z = ZK_REM[i], t = zkTime(z[2], s);
+      if (!t && z[3] != null) t = (z[0] === 'qd' && M.notif.mode === 'custom' && hm2min(M.notif.time) != null) ? fmt(hm2min(M.notif.time)) : fmt(z[3]);
       h += '<div class="msw"><span>' + z[1] + '<em>' + (t ? 'الساعة ' + t : 'مش في جدول اليوم ده') + '</em></span>' +
         '<button class="mtoggle" data-zkrem="' + z[0] + '" aria-pressed="' + (RM[z[0]] ? 'true' : 'false') + '" aria-label="تذكير ' + z[1] + '"></button></div>';
     }
@@ -5965,7 +5973,7 @@ var Sync = (function () {
     }
     for (j = 0; j < ZK_REM.length; j++) {
       var zf = ZK_REM[j];
-      if (zf[3] == null || !RM[zf[0]]) continue;
+      if (zf[3] == null || zf[0] === 'qd' || !RM[zf[0]]) continue;
       var fkk = s + '|' + zf[0];
       if (RM.fired[fkk]) continue;
       if (now >= zf[3] && now <= zf[3] + 45) {
@@ -5974,10 +5982,9 @@ var Sync = (function () {
       }
     }
     var qk = s + '|q';
-    if (!RM.fired[qk]) {
-      var t = notifTimeFor(s), hm = String(t || '').split(':');
-      var tm = (parseInt(hm[0], 10) || 0) * 60 + (parseInt(hm[1], 10) || 0);
-      if (t && now >= tm && now <= tm + 45) {
+    if (RM.qd && !RM.fired[qk]) {
+      var tm = (M.notif.mode === 'custom' && hm2min(M.notif.time) != null) ? hm2min(M.notif.time) : 540;
+      if (now >= tm && now <= tm + 45) {
         var q = qOf(todayQ());
         RM.fired[qk] = 1; dirty = true;
         ntfShow('سؤال النهاردة · اليوم ' + ar(dayNum(todayQ())), q ? q.q : 'افتح الخطة');
