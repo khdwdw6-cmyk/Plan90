@@ -5802,18 +5802,18 @@ var Sync = (function () {
      وبنكتب فيه، عشان تاب «التحفيز» والكارت يفضلوا متفقين.
      ========================================================================== */
   var RKEY = 'plan90.remind.v1';
-  var RM = { pm: false, ev: false, sleep: false, fired: {} };
+  var RM = { pm: false, ev: false, sleep: false, hd: false, fired: {} };
   try {
     var rraw = JSON.parse(localStorage.getItem(RKEY) || 'null');
     if (rraw && typeof rraw === 'object') {
-      RM.pm = !!rraw.pm; RM.ev = !!rraw.ev; RM.sleep = !!rraw.sleep;
+      RM.pm = !!rraw.pm; RM.ev = !!rraw.ev; RM.sleep = !!rraw.sleep; RM.hd = !!rraw.hd;
       if (rraw.fired && typeof rraw.fired === 'object') RM.fired = rraw.fired;
     }
   } catch (e) {}
   function rsave() { try { localStorage.setItem(RKEY, JSON.stringify(RM)); } catch (e) {} }
 
   var NTF_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 10-12 0c0 5-2 6.5-2 6.5h16S18 13 18 8"/><path d="M10.3 20a2 2 0 003.4 0"/></svg>';
-  var ZK_REM = [['pm', 'أذكار الصباح', 'adhkar_pm'], ['ev', 'أذكار المساء', 'adhkar_ev'], ['sleep', 'أذكار النوم', 'adhkar_sleep']];
+  var ZK_REM = [['pm', 'أذكار الصباح', 'adhkar_pm'], ['ev', 'أذكار المساء', 'adhkar_ev'], ['sleep', 'أذكار النوم', 'adhkar_sleep'], ['hd', 'حديث اليوم', 'hadith_daily', 1230]];
 
   function inApp() {
     if (window.Android && typeof window.Android === 'object') return true;
@@ -5869,7 +5869,7 @@ var Sync = (function () {
     h += '<div class="ntf-hint" id="ntfHint">' + st.hint + '</div>';
     h += '<div class="ntf-sub"><div class="sh">تذكير الأذكار<small>بمواعيد جدول اليوم</small></div>';
     for (var i = 0; i < ZK_REM.length; i++) {
-      var z = ZK_REM[i], t = zkTime(z[2], s);
+      var z = ZK_REM[i], t = zkTime(z[2], s) || (z[3] != null ? fmt(z[3]) : '');
       h += '<div class="msw"><span>' + z[1] + '<em>' + (t ? 'الساعة ' + t : 'مش في جدول اليوم ده') + '</em></span>' +
         '<button class="mtoggle" data-zkrem="' + z[0] + '" aria-pressed="' + (RM[z[0]] ? 'true' : 'false') + '" aria-label="تذكير ' + z[1] + '"></button></div>';
     }
@@ -5961,6 +5961,16 @@ var Sync = (function () {
       if (now >= b.s && now <= b.s + 45) {
         RM.fired[fk] = 1; dirty = true;
         ntfShow(b.label, 'وقت ' + b.label + ' — افتح تبويب الأذكار في الخطة.');
+      }
+    }
+    for (j = 0; j < ZK_REM.length; j++) {
+      var zf = ZK_REM[j];
+      if (zf[3] == null || !RM[zf[0]]) continue;
+      var fkk = s + '|' + zf[0];
+      if (RM.fired[fkk]) continue;
+      if (now >= zf[3] && now <= zf[3] + 45) {
+        RM.fired[fkk] = 1; dirty = true;
+        ntfShow(zf[1], 'وقت ' + zf[1] + ' — افتح تاب الأحاديث في الخطة.');
       }
     }
     var qk = s + '|q';
