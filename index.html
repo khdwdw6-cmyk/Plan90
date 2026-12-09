@@ -435,6 +435,8 @@ table.adm td{padding:10px;border-bottom:1px solid rgba(230,251,246,.08);font-var
 .mtoggle::after{content:'';position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;background:#E6FBF6;transition:transform .18s}
 .mtoggle[aria-pressed="true"]{background:var(--emerald)}
 .mtoggle[aria-pressed="true"]::after{transform:translateX(-20px)}
+.mtest{flex:0 0 auto;margin-inline-start:auto;font:inherit;font-size:11.5px;font-weight:600;color:var(--ink);background:rgba(230,251,246,.10);border:1px solid rgba(230,251,246,.20);border-radius:999px;padding:6px 11px;line-height:1;-webkit-tap-highlight-color:transparent}
+.mtest:active{background:rgba(230,251,246,.22)}
 .mstate{font-size:11.5px;line-height:1.7;color:var(--muted);margin-top:10px;padding-top:10px;border-top:1px solid rgba(230,251,246,.10)}
 .mstate b{color:var(--emerald)}
 
@@ -5847,6 +5849,7 @@ var Sync = (function () {
   }
   function notifCardHTML(s) {
     var st = ntfStatus(), h = '';
+    var canTest = !!(window.Android && typeof window.Android.testReminder === 'function');
     h += '<div class="ntf-card" id="ntfCard">' +
       '<div class="ntf-top"><span class="ntf-ic">' + NTF_ICO + '</span>' +
       '<div class="ntf-hd"><b>الإشعارات</b><span>تذكير بسؤال اليوم وبالأذكار</span></div>' +
@@ -5859,6 +5862,7 @@ var Sync = (function () {
     for (var i = 0; i < ZK_REM.length; i++) {
       var z = ZK_REM[i], t = zkTime(z[2], s);
       h += '<div class="msw"><span>' + z[1] + '<em>' + (t ? 'الساعة ' + t : 'مش في جدول اليوم ده') + '</em></span>' +
+        (canTest ? '<button class="mtest" data-zkrem-test="' + z[2] + '" aria-label="جرّب تذكير ' + z[1] + '">جرّب</button>' : '') +
         '<button class="mtoggle" data-zkrem="' + z[0] + '" aria-pressed="' + (RM[z[0]] ? 'true' : 'false') + '" aria-label="تذكير ' + z[1] + '"></button></div>';
     }
     h += '</div></div>';
@@ -5948,6 +5952,13 @@ var Sync = (function () {
       if (act === 'on') { M.notif.on = true; msave(); ntfAsk(); return; }
       if (act === 'off') { M.notif.on = false; msave(); render(); return; }
       if (act === 'settings') { ntfSettingsHint(); return; }
+      return;
+    }
+    var zt = t.closest('[data-zkrem-test]');
+    if (zt) {
+      e.preventDefault();
+      var ztk = zt.getAttribute('data-zkrem-test');
+      try { if (window.Android && typeof window.Android.testReminder === 'function') window.Android.testReminder(ztk); } catch (err) {}
       return;
     }
     var z = t.closest('[data-zkrem]');
