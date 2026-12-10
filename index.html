@@ -4757,13 +4757,38 @@ var Sync = (function () {
   function addDays(s, n) { var d = parseISO(s); d.setDate(d.getDate() + n); return iso(d); }
   function idxOf(s) { return Math.round((parseISO(s) - parseISO(D.start)) / 86400000); }
 
-  /* ==================== مواعيد امتحانات المستخدم ====================
-     المستخدم بيحدد أول وآخر يوم امتحان، والجدول بيتبني عليها.
-     الافتراضي (٩–١٥ يناير) بيفضل شغال لحد ما يحدد، عشان اللي مسجل
-     قبل كده ما يتغيرش جدوله فجأة. لو قال «مفيش امتحانات» مفيش أيام امتحان. */
+  /* ==================== مواد الطالب ومواعيد امتحاناتها ====================
+     الطالب بيكتب مواده وتاريخ امتحان كل مادة، والجدول وخطة المراجعة
+     بيتبنوا على التواريخ الحقيقية دي. الافتراضي (٩–١٥ يناير) بيفضل شغال
+     للجدول بس لحد ما يضيف مواده، عشان اللي مسجل قبل كده ما يتغيرش جدوله
+     فجأة — وخطة المراجعة مش بتعرض أي أرقام قبل كده. */
   var EXAM_DEFAULT = { from: '2027-01-09', to: '2027-01-15' };
   var EX_ERR = '';
+  var SUBS_VER = 0, _subsCache = null, _subsVer = -1;
+  function subjectsList() {
+    if (_subsCache && _subsVer === SUBS_VER) return _subsCache;
+    var a = (db && db.subjects && db.subjects.length) ? db.subjects : [], out = [], i;
+    for (i = 0; i < a.length; i++) {
+      var x = a[i] || {};
+      var n = String(x.n || '').replace(/\s+/g, ' ').trim();
+      var d = String(x.d || '');
+      if (!n || !/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
+      if (d < D.start || d > PHASES[2].to) continue;
+      out.push({ n: n, d: d });
+    }
+    out.sort(function (p, q) { return p.d < q.d ? -1 : (p.d > q.d ? 1 : 0); });
+    _subsVer = SUBS_VER; _subsCache = out;
+    return out;
+  }
+  function hasSubjects() { return subjectsList().length > 0; }
+  function examNamesOn(s) {
+    var a = subjectsList(), out = [];
+    for (var i = 0; i < a.length; i++) if (a[i].d === s) out.push(a[i].n);
+    return out;
+  }
   function examsUser() {
+    var a = subjectsList();
+    if (a.length) return { from: a[0].d, to: a[a.length - 1].d };
     var e = db && db.exams;
     return (e && e.from && e.to && e.from <= e.to) ? e : null;
   }
@@ -4772,48 +4797,75 @@ var Sync = (function () {
     if (db && db.examsAsked === true) return null;   // قال مفيش امتحانات
     return EXAM_DEFAULT;                             // لسه محددش — السلوك القديم
   }
-  function inExams(s) { var e = examsWindow(); return !!e && s >= e.from && s <= e.to; }
+  function inExams(s) {
+    if (hasSubjects()) return examNamesOn(s).length > 0;
+    var e = examsWindow(); return !!e && s >= e.from && s <= e.to;
+  }
   function fmtISO(s) { var d = parseISO(s); return ar(d.getDate()) + ' ' + MONTHS[d.getMonth()]; }
 
   /* ==================== خطة المراجعة ====================
-     بتتولد لوحدها من مواعيد الامتحانات: آخر ٦ أيام قبل أول امتحان بتتقسم
-     على كل الأيام اللي درسها الطالب، فكل يوم مراجعة بياخد شريحة متسلسلة.
-     مفيش تخزين — أي تغيير في مواعيد الامتحانات بيعيد توليدها. */
-  var REV_SPAN = 6, REV_MIN = 25;
-  function revPreDays() {
-    var w = examsWindow(); if (!w) return [];
-    var out = [];
-    for (var i = REV_SPAN; i >= 1; i--) { var d = addDays(w.from, -i); if (d >= D.start) out.push(d); }
-    return out;
-  }
-  function revStudiedDays() {
-    var w = examsWindow(); if (!w) return [];
-    var out = [], last = addDays(w.from, -1), guard = 0;
-    for (var d = D.start; d <= last && guard < 800; d = addDays(d, 1), guard++) { if (meta(d)) out.push(d); }
-    return out;
-  }
+     بتتبني من مواد الطالب ومواعيد امتحاناتها: كل مادة بتاخد جلسات في
+     الأيام اللي قبل امتحانها، موزعة بالتساوي عليها (٣ جلسات كحد أقصى
+     للمادة الواحدة)، فاليوم الواحد ممكن يكون فيه أكتر من مادة لو
+     امتحاناتهم قريبة. مفيش تخزين — أي تعديل في مادة أو تاريخ بيعيد
+     بناء الخطة لوحده. */
+  var REV_MIN = 25, REV_MAX = 3;
   var _revCache = null, _revKey = '';
-  function revChunks() {
-    var w = examsWindow();
-    var key = w ? (w.from + '|' + w.to) : 'none';
+  function revSignature() {
+    var a = subjectsList(), out = [];
+    for (var i = 0; i < a.length; i++) out.push(a[i].n + '@' + a[i].d);
+    return out.join('|');
+  }
+  var REV_MAXDAY = 2;   // أقصى عدد مواد في يوم مراجعة واحد
+  function revPlan() {
+    var key = revSignature() + '#' + todayISO();
     if (_revCache && _revKey === key) return _revCache;
     _revKey = key; _revCache = [];
-    var days = revPreDays(); if (!days.length) return _revCache;
-    var st = revStudiedDays(), n = days.length, per = Math.ceil(st.length / n);
-    for (var i = 0; i < n; i++) {
-      if (!st.length || i * per >= st.length) { _revCache.push({ d: days[i], from: null, to: null, n: 0 }); continue; }
-      var a = st[Math.min(i * per, st.length - 1)], b = st[Math.min((i + 1) * per - 1, st.length - 1)];
-      _revCache.push({ d: days[i], from: a, to: b, n: Math.min((i + 1) * per, st.length) - i * per });
+    var subs = subjectsList();
+    if (!subs.length) return _revCache;
+    var start = todayISO() > D.start ? todayISO() : D.start;
+    var map = {}, i, k, d;
+    for (i = 0; i < subs.length; i++) {
+      var ex = subs[i].d;
+      if (ex <= start) continue;                     // الامتحان النهاردة أو عدّى
+      var picks = [], mine = {};
+      for (k = REV_MAX; k >= 1; k--) {
+        var cand = addDays(ex, -k);
+        if (cand < start) continue;                  // قبل بداية الخطة أو قبل النهاردة
+        while (map[cand] && map[cand].length >= REV_MAXDAY) cand = addDays(cand, -1);
+        if (cand < start || mine[cand]) continue;    // اليوم اللي قبله محجوز أو برّه الخطة
+        mine[cand] = 1; picks.push(cand);
+      }
+      for (k = 0; k < picks.length; k++) {
+        (map[picks[k]] = map[picks[k]] || []).push({ n: subs[i].n, d: ex, k: k + 1, t: picks.length });
+      }
     }
-    return _revCache;
+    var out = [];
+    for (var day in map) if (Object.prototype.hasOwnProperty.call(map, day)) out.push({ d: day, items: map[day] });
+    out.sort(function (a, b) { return a.d < b.d ? -1 : 1; });
+    _revCache = out;
+    return out;
   }
-  function revFreeSlot(list, from, latest) {
+  function revFor(s) {
+    var p = revPlan();
+    for (var i = 0; i < p.length; i++) if (p[i].d === s) return p[i];
+    return null;
+  }
+  function revNames(x) {
+    var a = [];
+    for (var i = 0; i < x.items.length; i++) a.push(x.items[i].n);
+    return a.join(' + ');
+  }
+  function revLabel(x) { return 'مراجعة: ' + revNames(x); }
+  function revMinutes(x) { return Math.min(60, REV_MIN * Math.max(1, x.items.length)); }
+  function revFreeSlot(list, from, latest, need) {
+    need = need || REV_MIN;
     for (var t = from; t <= latest; t += 5) {
       var clash = false;
       for (var i = 0; i < list.length; i++) {
         var b = list[i]; if (!b.s && b.s !== 0) continue;
         var be = (b.e || b.s + 20);
-        if (t < be && t + REV_MIN > b.s) { clash = true; break; }
+        if (t < be && t + need > b.s) { clash = true; break; }
       }
       if (!clash) return t;
     }
@@ -4821,15 +4873,6 @@ var Sync = (function () {
        كسطر «جلسة مراجعة · ٢٥ دقيقة» من غير توقيت، مش بلوك مستقل بيزحم الجدول */
     for (var k = 0; k < list.length; k++) { if (list[k].s >= from) return list[k].s; }
     return from;
-  }
-  function revFor(s) {
-    var c = revChunks();
-    for (var i = 0; i < c.length; i++) if (c[i].d === s) return { i: i, c: c[i] };
-    return null;
-  }
-  function revLabel(c) {
-    if (!c.from) return 'مراجعة عامة لما درسته';
-    return c.from === c.to ? 'مراجعة: ' + fmtISO(c.from) : 'مراجعة: ' + fmtISO(c.from) + ' – ' + fmtISO(c.to);
   }
 
   function meta(s) {
@@ -4879,6 +4922,22 @@ var Sync = (function () {
   if (!db.order) db.order = {};
   if (!db.token) db.token = null;
   if (!db.exams || !db.exams.from || !db.exams.to || db.exams.from > db.exams.to) db.exams = null;
+  /* مواد الطالب ومواعيد امتحاناتها: [{n: اسم المادة, d: تاريخ الامتحان}]
+     بتتحفظ محليًا مع باقي البيانات في plan90.v1 */
+  if (!Array.isArray(db.subjects)) db.subjects = [];
+  (function () {
+    var keep = [], seen = {};
+    for (var i = 0; i < db.subjects.length && keep.length < 20; i++) {
+      var x = db.subjects[i] || {};
+      var n = String(x.n || '').replace(/\s+/g, ' ').trim();
+      var d = String(x.d || '');
+      if (!n || !/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
+      var sig = n + '@' + d;
+      if (seen[sig]) continue;
+      seen[sig] = 1; keep.push({ n: n, d: d });
+    }
+    db.subjects = keep;
+  })();
   /* تذكير التمرين اليومي — إعداد بس، من غير أي منطق تمرين.
      الموديول الجديد هو اللي هيسأل Plan90Reminder.due() ويعرض التذكير. */
   if (!db.reminder || typeof db.reminder !== 'object') db.reminder = { on: false, time: '18:30' };
@@ -5311,12 +5370,19 @@ var MQ=(function(){
     var p = prayer(s), m = meta(s);
     if (!p || !m) return [];
     var list = applySlots(E.build(s, p, { phase: m.phase, type: m.type, fasting: m.fasting }), slotsFor(s));
+    var exn = examNamesOn(s);
+    if (exn.length) {
+      for (var q = 0; q < list.length; q++) {
+        if (list[q].k === 'exam') list[q].label = 'امتحان: ' + exn.join(' + ');
+      }
+    }
     var rv = revFor(s);
     if (rv && !isHoliday(s)) {
-      /* أول فجوة فاضية ٢٥ دقيقة بعد العصر — عشان الجلسة تتحط في ميعاد معقول
+      /* أول فجوة فاضية بعد العصر — عشان الجلسة تتحط في ميعاد معقول
          ومتزحمش أي مهمة تانية، والترتيب يفضل زمني */
-      var st = revFreeSlot(list, 16 * 60, 21 * 60);
-      var blk = { k: 'rev' + (rv.i + 1), label: revLabel(rv.c), act: true, s: st, e: st + REV_MIN, sub: true };
+      var rvm = revMinutes(rv);
+      var st = revFreeSlot(list, 16 * 60, 21 * 60, rvm);
+      var blk = { k: 'revp:' + s, label: revLabel(rv), act: true, s: st, e: st + rvm, sub: true };
       var at = list.length;
       for (var j = 0; j < list.length; j++) { if (list[j].s > st) { at = j; break; } }
       list.splice(at, 0, blk);
@@ -5827,7 +5893,6 @@ var MQ=(function(){
 
     h += '<div style="padding:0 18px 12px"><button class="btn ghost" data-holiday="' + s + '" aria-pressed="' + (isHoliday(s) ? 'true' : 'false') + '" style="width:100%">' + (isHoliday(s) ? 'شيل الإجازة من اليوم ده' : 'علّم اليوم إجازة') + '</button></div>';
     h += ramadanBanner();
-    h += examsBanner();
     h += revBanner(s);
     h += '<div class="prayers">' + [['الفجر', p.fajr], ['الظهر', p.dhuhr], ['العصر', p.asr], ['المغرب', p.maghrib], ['العشاء', p.isha]].map(function (x) {
       return '<div class="p' + (x[1] === nextT ? ' next' : '') + '"><b>' + x[0] + '</b><i>' + fmt(x[1]) + '</i></div>';
@@ -5873,7 +5938,7 @@ var MQ=(function(){
         '<span class="pray">' + ic + '</span><div class="body"><div class="t">' + b.label + '</div></div>' +
         '<span class="s">' + fmt(b.s) + '</span></div>';
     }
-    var range = b.sub ? ('جلسة مراجعة · ' + ar(REV_MIN) + ' دقيقة') : (b.e ? fmt(b.s) + ' – ' + fmt(b.e) : fmt(b.s));
+    var range = b.sub ? 'جلسة مراجعة قبل الامتحان' : (b.e ? fmt(b.s) + ' – ' + fmt(b.e) : fmt(b.s));
     var grip = b._t ? '<span class="grip" data-grip="1">' + GRIP_ICO + '</span>' : '';
     var task='<button class="task" data-k="' + b.k + '" data-d="' + s + '"' +
       (b._t ? ' data-tok="' + b._t + '" data-seg="' + b._g + '"' : '') + ' aria-pressed="' + on + '">' +
@@ -7513,79 +7578,153 @@ var MQ=(function(){
   }
 
   function examsStatus() {
-    var u = examsUser();
-    if (u) return 'من ' + fmtISO(u.from) + ' لـ ' + fmtISO(u.to);
-    return db.examsAsked ? 'مفيش امتحانات محددة' : 'مواعيد افتراضية — حدد مواعيدك';
-  }
-
-  function examsBanner() {
-    if (db.examsAsked) return '';
-    return '<div class="rbanner"><div class="rt">' + I.cal + ' مواعيد امتحاناتك</div>' +
-      '<div class="rx">دي مواعيد افتراضية (' + fmtISO(EXAM_DEFAULT.from) + ' → ' + fmtISO(EXAM_DEFAULT.to) + ') — حدد مواعيدك والجدول هيتظبط عليها.</div>' +
-      '<div class="racts"><button class="btn" data-exam-now="1">حدد مواعيدك</button>' +
-      '<button class="btn ghost" data-exam-later="1">بعدين</button></div></div>';
+    var a = subjectsList();
+    if (a.length) {
+      return ar(a.length) + (a.length === 1 ? ' مادة' : ' مواد') + ' · أول امتحان ' + fmtISO(a[0].d);
+    }
+    return db.examsAsked ? 'مفيش مواد مضافة' : 'ضيف موادك ومواعيدها';
   }
 
   function revBanner(s) {
-    var w = examsWindow(), c = revChunks();
-    if (!w || !c.length) return '';
-    var mine = revFor(s);
-    var head = mine ? ('مراجعة النهاردة: ' + revLabel(mine.c)) : '';
-    var rows = c.map(function (x, i) {
-      var done = isDone(x.d, 'rev' + (i + 1));
-      return '<div class="revrow' + (x.d === s ? ' on' : '') + '">' +
-        '<span class="revd">' + fmtISO(x.d) + '</span>' +
-        '<span class="revl">' + revLabel(x) + '</span>' +
-        '<span class="revk">' + (x.d < todayISO() ? (done ? '✓' : '—') : (x.n ? ar(x.n) + ' يوم' : '')) + '</span></div>';
-    }).join('');
-    return '<div class="rrev"><div class="rt">' + I.cal + ' خطة المراجعة — ' + ar(c.length) + ' جلسات قبل الامتحانات</div>' +
-      '<div class="rx">' + (head ? head + ' · ' : '') + 'آخر ' + ar(c.length) + ' أيام قبل ' + fmtISO(w.from) +
-      ' مقسومة على اللي درسته. بتتغير لوحدها لو غيّرت مواعيد الامتحانات.</div>' +
-      '<div class="revlist">' + rows + '</div></div>';
+    var a = subjectsList();
+    if (!a.length) {
+      if (db.examsAsked) return '';
+      return '<div class="rrev"><div class="rt">' + I.cal + ' خطة المراجعة</div>' +
+        '<div class="rx">ضيف موادك ومواعيد امتحاناتها، وهنقسّم لك المراجعة على الأيام اللي قبل كل امتحان — كل يوم فيه جزء محدد بدل ما تراجع كله في ليلة.</div>' +
+        '<div class="racts"><button class="btn" data-exam-now="1">ضيف موادك</button>' +
+        '<button class="btn ghost" data-exam-later="1">بعدين</button></div></div>';
+    }
+    var plan = revPlan(), today = todayISO(), mine = revFor(today);
+    var upcoming = [];
+    for (var u = 0; u < a.length; u++) if (a[u].d >= today) upcoming.push(a[u]);
+    if (!upcoming.length) {
+      return '<div class="rrev"><div class="rt">' + I.cal + ' خطة المراجعة</div>' +
+        '<div class="rx">كل امتحاناتك عدّت. عدّل المواعيد لو لسه فيه امتحانات جاية وهنرتب لك المراجعة على طول.</div>' +
+        '<button class="revmore" data-exams="1">عدّل موادك ومواعيدها</button></div>';
+    }
+    var first = upcoming[0].d, last = upcoming[upcoming.length - 1].d, rows = '', shown = 0, i;
+    var lead = mine ? ('مراجعة النهاردة: ' + revNames(mine)) : (plan.length ? ('المراجعة بتبدأ ' + fmtISO(plan[0].d)) : '');
+    for (i = 0; i < plan.length && shown < 6; i++) {
+      var x = plan[i];
+      if (x.d < today) continue;
+      shown++;
+      var chips = '';
+      for (var k = 0; k < x.items.length; k++) chips += '<i class="rchip">' + esc(x.items[k].n) + '</i>';
+      rows += '<div class="revrow' + (x.d === today ? ' on' : '') + '">' +
+        '<span class="revd">' + (x.d === today ? 'النهاردة' : fmtISO(x.d)) + '</span>' +
+        '<span class="revl chips">' + chips + '</span>' +
+        '<span class="revk">' + (x.d === today ? ar(revMinutes(x)) + ' د' : '') + '</span></div>';
+    }
+    if (!shown) rows = '<div class="revrow"><span class="revl">مفيش أيام مراجعة متبقية قبل امتحاناتك.</span></div>';
+    return '<div class="rrev"><div class="rt">' + I.cal + ' خطة المراجعة</div>' +
+      '<div class="rx">' + (lead ? lead + ' · ' : '') +
+      ar(upcoming.length) + (upcoming.length === 1 ? ' مادة' : ' مواد') + '، أول امتحان ' + fmtISO(first) +
+      (last !== first ? ' وآخر امتحان ' + fmtISO(last) : '') + '. بتتغير لوحدها لو غيّرت أي تاريخ.</div>' +
+      '<div class="revlist">' + rows + '</div>' +
+      '<button class="revmore" data-exams="1">عدّل موادك ومواعيدها</button></div>';
+  }
+
+  function subRowHTML(n, d) {
+    return '<div class="subrow">' +
+      '<input class="subn" type="text" value="' + esc(n) + '" placeholder="اسم المادة" autocomplete="off">' +
+      '<input class="subd" type="date" value="' + esc(d) + '" min="' + D.start + '" max="' + PHASES[2].to + '">' +
+      '<button class="sx" type="button" data-subdel="1" aria-label="امسح المادة">×</button></div>';
+  }
+
+  function subNoteText(n) {
+    return n
+      ? 'محفوظ عندك ' + ar(n) + (n === 1 ? ' مادة' : ' مواد') + ' — عدّل أي حاجة والخطة بتتحدّث لوحدها.'
+      : 'لسه مفيش مواد. ضيف مادة واحدة على الأقل عشان خطة المراجعة تتبني.';
   }
 
   function examsView() {
-    var u = examsUser(), e = examsWindow();
+    var a = subjectsList();
+    var rows = '';
+    for (var i = 0; i < a.length; i++) rows += subRowHTML(a[i].n, a[i].d);
     return '<div class="login slotscreen">' +
       '<div class="mark">' + MARK + '</div>' +
-      '<h1>حدد مواعيد امتحاناتك</h1>' +
-      '<p class="lead">اكتب أول يوم وآخر يوم امتحانات. الجدول هيتظبط عليها: أيام الامتحانات بتبقى مراجعة وامتحان بدل يوم المدرسة، والمواعيد الثابتة بتقف عند أول يوم امتحان.</p>' +
-      '<div class="slotnote">' + I.info + '<span>' + (u
-        ? 'المحفوظ عندك: ' + fmtISO(u.from) + ' → ' + fmtISO(u.to) + '.'
-        : (e ? 'لسه محددتش — الافتراضي دلوقتي ' + fmtISO(e.from) + ' → ' + fmtISO(e.to) + '، وبيتغيّر أول ما تحفظ.' : 'مفيش موسم امتحانات محدد دلوقتي.')) + '</span></div>' +
-      '<div class="row2">' +
-      '<div class="field"><label>أول يوم امتحان</label><input type="date" id="exFrom" value="' + (u ? u.from : '') + '" min="' + D.start + '" max="' + PHASES[2].to + '"></div>' +
-      '<div class="field"><label>آخر يوم امتحان</label><input type="date" id="exTo" value="' + (u ? u.to : '') + '" min="' + D.start + '" max="' + PHASES[2].to + '"></div>' +
-      '</div>' +
-      '<button class="btn ghost" id="exQuick" style="margin-top:2px">استخدم الافتراضي: ' + fmtISO(EXAM_DEFAULT.from) + ' → ' + fmtISO(EXAM_DEFAULT.to) + '</button>' +
-      '<div class="err" id="exErr">' + EX_ERR + '</div>' +
-      '<button class="btn" id="exSave">حفظ وكمّل</button>' +
-      '<div class="switch"><button id="exNone">مفيش امتحانات — كمّل</button></div>' +
+      '<h1>موادك ومواعيد امتحاناتك</h1>' +
+      '<p class="lead">اكتب كل مادة وتاريخ امتحانها. هنبني لك خطة مراجعة على الأيام اللي قبل كل امتحان، والجدول هيتظبط على المواعيد دي.</p>' +
+      '<div class="slotnote">' + I.info + '<span id="subNote">' + subNoteText(a.length) + '</span></div>' +
+      '<div class="slotlist" id="subList">' + (rows || subRowHTML('', '')) + '</div>' +
+      '<button class="btn ghost" id="subAdd" style="margin-top:2px">أضف مادة</button>' +
+      '<div class="err" id="subErr">' + EX_ERR + '</div>' +
+      '<button class="btn" id="subSave">حفظ</button>' +
+      '<div class="switch"><button id="subNone">مفيش امتحانات عندي — احذف الكل</button></div>' +
       '</div>';
   }
 
   function bindExams() {
-    function commit(w) {
-      db.exams = w; db.examsAsked = true; EX_ERR = '';
-      save(); S.slots = null; render(); window.scrollTo(0, 0);
+    var list = document.getElementById('subList');
+    function collect() {
+      var rows = list ? list.querySelectorAll('.subrow') : [], out = [], err = '';
+      for (var i = 0; i < rows.length; i++) {
+        var nEl = rows[i].querySelector('.subn'), dEl = rows[i].querySelector('.subd');
+        var n = (nEl && nEl.value || '').replace(/\s+/g, ' ').trim();
+        var d = (dEl && dEl.value) || '';
+        if (!n && !d) continue;
+        if (!n) { err = 'اكتب اسم المادة.'; break; }
+        if (!d) { err = 'حدد تاريخ امتحان «' + n + '».'; break; }
+        if (d < D.start || d > PHASES[2].to) { err = 'التواريخ لازم تكون جوه مدة الخطة.'; break; }
+        out.push({ n: n, d: d });
+      }
+      return { items: out, err: err };
     }
-    var q = document.getElementById('exQuick');
-    if (q) q.addEventListener('click', function () {
-      document.getElementById('exFrom').value = EXAM_DEFAULT.from;
-      document.getElementById('exTo').value = EXAM_DEFAULT.to;
-      EX_ERR = ''; document.getElementById('exErr').textContent = '';
+    function clearErr() { EX_ERR = ''; var e = document.getElementById('subErr'); if (e) e.textContent = ''; }
+    function showErr(msg) { EX_ERR = msg; var e = document.getElementById('subErr'); if (e) e.textContent = msg; }
+    function refreshNote() {
+      var rows = list ? list.querySelectorAll('.subrow') : [], n = 0;
+      for (var i = 0; i < rows.length; i++) {
+        var a = rows[i].querySelector('.subn'), b = rows[i].querySelector('.subd');
+        if (a && b && (a.value || '').trim() && b.value) n++;
+      }
+      var el = document.getElementById('subNote');
+      if (el) el.textContent = subNoteText(n);
+    }
+    function store(items) { db.subjects = items; db.exams = null; db.examsAsked = true; SUBS_VER++; save(); }
+    var add = document.getElementById('subAdd');
+    if (add) add.addEventListener('click', function () {
+      var r = collect();
+      if (r.err) { showErr(r.err); return; }
+      store(r.items);
+      if (list) {
+        var box = document.createElement('div');
+        box.innerHTML = subRowHTML('', '');
+        var row = box.firstChild;
+        list.appendChild(row);
+        var inp = row.querySelector('.subn');
+        if (inp) inp.focus();
+      }
+      clearErr(); refreshNote();
     });
-    var sv = document.getElementById('exSave');
+    if (list) {
+      list.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('[data-subdel]') : null;
+        if (!b) return;
+        var row = b.closest ? b.closest('.subrow') : null;
+        if (row && row.parentNode) row.parentNode.removeChild(row);
+        clearErr(); refreshNote();
+      });
+      list.addEventListener('change', function () {
+        var r = collect();
+        if (r.err) { EX_ERR = r.err; var e2 = document.getElementById('subErr'); if (e2) e2.textContent = r.err; return; }
+        store(r.items); refreshNote();
+      });
+    }
+    var sv = document.getElementById('subSave');
     if (sv) sv.addEventListener('click', function () {
-      var f = document.getElementById('exFrom').value, t = document.getElementById('exTo').value;
-      if (!f && !t) return commit(null);
-      if (!f || !t) { EX_ERR = 'اكتب التاريخين، أو سيبهم فاضيين.'; render(); return; }
-      if (t < f) { EX_ERR = 'آخر يوم امتحان قبل أوله.'; render(); return; }
-      if (f < D.start || t > PHASES[2].to) { EX_ERR = 'التواريخ لازم تكون جوه مدة الخطة.'; render(); return; }
-      commit({ from: f, to: t });
+      var r = collect();
+      if (r.err) { showErr(r.err); return; }
+      store(r.items);
+      EX_ERR = ''; S.slots = null;
+      render(); window.scrollTo(0, 0);
     });
-    var none = document.getElementById('exNone');
-    if (none) none.addEventListener('click', function () { commit(null); });
+    var none = document.getElementById('subNone');
+    if (none) none.addEventListener('click', function () {
+      store([]);
+      EX_ERR = ''; S.slots = null;
+      render(); window.scrollTo(0, 0);
+    });
   }
 
   function ramadanBanner() {
@@ -9685,6 +9824,28 @@ html.dark .offbar .ob-btn{color:#F3C786;border-color:rgba(232,176,92,.55);backgr
 html.dark .rrev{background:rgba(6,214,160,.09);border-color:rgba(6,214,160,.3)}
 html.dark .revrow{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.1)}
 html.dark .revrow.on{background:rgba(6,214,160,.12)}
+.rrev .racts{display:flex;gap:8px;margin-top:10px}
+.rrev .racts .btn{margin-top:0;padding:11px;font-size:13px;flex:1}
+.rrev .racts .btn.ghost{flex:0 0 34%}
+.revrow .revl.chips{white-space:normal;overflow:visible;text-overflow:clip;display:flex;flex-wrap:wrap;gap:4px}
+.rchip{font-style:normal;font-size:10.5px;padding:2px 7px;border-radius:8px;white-space:nowrap;
+  background:rgba(6,214,160,.14);color:#0A8F6C;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.revmore{display:block;width:100%;margin-top:9px;padding:9px;border-radius:11px;font-family:inherit;
+  font-size:11.5px;color:var(--muted);background:rgba(255,255,255,.45);border:1px solid var(--line);cursor:pointer}
+.subrow{display:flex;align-items:center;gap:7px;padding:9px 10px;border-bottom:1px solid rgba(12,65,55,.08)}
+.subrow:last-child{border-bottom:0}
+.subrow .subn{flex:1 1 auto;min-width:0;padding:10px 11px;border-radius:11px;border:1px solid rgba(12,65,55,.18);
+  background:rgba(255,255,255,.55);color:var(--ink);font-family:inherit;font-size:14px}
+.subrow .subd{flex:0 0 auto;width:130px;padding:10px 8px;border-radius:11px;border:1px solid rgba(12,65,55,.18);
+  background:rgba(255,255,255,.55);color:var(--ink);font-family:inherit;font-size:13px;color-scheme:dark}
+.subrow .subn:focus,.subrow .subd:focus{outline:none;border-color:rgba(6,214,160,.65);
+  box-shadow:0 0 0 3px rgba(6,214,160,.14)}
+.subrow .sx{flex:0 0 26px;width:26px;height:26px;border-radius:8px;border:1px solid rgba(12,65,55,.16);
+  background:rgba(255,255,255,.06);color:var(--muted);font-size:16px;line-height:1;padding:0}
+html.dark .rchip{background:rgba(6,214,160,.18);color:#7EEBC8}
+html.dark .revmore{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.1)}
+html.dark .subrow{border-color:rgba(255,255,255,.1)}
+html.dark .subrow .subn,html.dark .subrow .subd{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14);color:#EAF3EF}
 /* تذكير التمرين */
 .rem-line{display:flex;align-items:center;gap:11px;padding:4px 2px 2px}
 .rem-sw{position:relative;flex:0 0 auto;display:block;cursor:pointer}
