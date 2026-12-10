@@ -7710,8 +7710,8 @@ var MQ=(function(){
       });
       list.addEventListener('change', function () {
         var r = collect();
-        if (r.err) { EX_ERR = r.err; var e2 = document.getElementById('subErr'); if (e2) e2.textContent = r.err; return; }
-        store(r.items); refreshNote();
+        if (r.err) { showErr(r.err); return; }
+        store(r.items); refreshNote(); clearErr();
       });
     }
     var sv = document.getElementById('subSave');
