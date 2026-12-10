@@ -8050,5 +8050,111 @@ html.dark .wa-hint{color:#93AFA8}
   },true);
 })();
 </script>
+<style id="p90-upd">
+.p90-upd{display:flex;align-items:center;gap:8px;margin:0 18px 10px;padding:8px 10px;border-radius:12px;
+  background:rgba(6,214,160,.12);border:1px solid rgba(6,214,160,.40);color:#0A6E52}
+.p90-upd-b{flex:1 1 auto;min-width:0;background:none;border:0;padding:3px 0;font-family:inherit;font-size:12px;
+  font-weight:600;line-height:1.5;color:inherit;text-align:start;cursor:pointer}
+.p90-upd-x{flex:0 0 auto;background:none;border:0;padding:2px 4px;font-family:inherit;font-size:14px;line-height:1;
+  color:inherit;opacity:.7;cursor:pointer}
+html.dark .p90-upd{background:rgba(46,211,166,.14);border-color:rgba(46,211,166,.42);color:#7FE7C8}
+</style>
+<script id="p90-upd-js">
+(function(){
+  var VURL='https://plan90-files.pv-b84d25dc94.pages.dev/version.json';
+  /* جسر مؤقت: النسخة اللي مابتقولش رقمها في state(). يتشال بعد كام نسخة. */
+  var LEGACY_VERSIONCODE=28;
+  var DK='p90updDismissed';
+  var BAR='p90updBar';
+  var srv=null, asked=false;
+
+  function isWV(){
+    var ua=navigator.userAgent||'';
+    if(/;\s*wv\)/.test(ua)) return true;
+    if(/Android/i.test(ua) && /Version\/[\d.]+/.test(ua) && /Chrome\/[\d.]+/.test(ua) && /Mobile Safari/.test(ua)) return true;
+    return false;
+  }
+  function appCode(){
+    try{
+      if(!window.Android || typeof window.Android.state!=='function') return null;
+      var st=window.Android.state();
+      if(typeof st==='string'){ try{ st=JSON.parse(st); }catch(e){ return null; } }
+      if(!st || typeof st!=='object') return null;
+      var n=parseInt(st.versionCode,10);
+      return isNaN(n)?null:n;
+    }catch(e){ return null; }
+  }
+  function say(msg){
+    var el=document.getElementById('toast'); if(!el) return;
+    el.textContent=msg; el.hidden=false;
+    requestAnimationFrame(function(){ el.classList.add('on'); });
+    clearTimeout(say._t);
+    say._t=setTimeout(function(){ el.classList.remove('on'); setTimeout(function(){ el.hidden=true; },220); },3400);
+  }
+  function copy(txt){
+    try{
+      var t=document.createElement('textarea');
+      t.value=txt; t.setAttribute('readonly','');
+      t.style.cssText='position:fixed;top:-1000px;left:0;opacity:0';
+      document.body.appendChild(t); t.select(); t.setSelectionRange(0,txt.length);
+      document.execCommand('copy');
+      document.body.removeChild(t);
+    }catch(e){}
+    try{ if(navigator.clipboard && navigator.clipboard.writeText){ var pr=navigator.clipboard.writeText(txt); if(pr&&pr.catch) pr.catch(function(){}); } }catch(e){}
+  }
+  function onHome(){
+    var t=document.querySelector('.tabbar button[data-tab="today"]');
+    if(!t || t.getAttribute('aria-selected')!=='true') return false;
+    if(document.querySelector('[data-stclose]')) return false;
+    return true;
+  }
+  function make(){
+    var d=document.createElement('div');
+    d.className='p90-upd'; d.id=BAR; d.setAttribute('role','status');
+    d.innerHTML='<button class="p90-upd-b" type="button">فيه تحديث جديد — دوس للتحديث</button>'+
+      '<button class="p90-upd-x" type="button" aria-label="إغلاق">\u2715</button>';
+    var b=d.firstChild, x=d.lastChild;
+    b.addEventListener('click',function(e){
+      e.preventDefault(); e.stopPropagation();
+      copy(srv.url);
+      say('اتنسخ لينك التحديث ✓ افتحه في المتصفح ونزّل النسخة الجديدة');
+    });
+    x.addEventListener('click',function(e){
+      e.preventDefault(); e.stopPropagation();
+      try{ localStorage.setItem(DK,String(srv.versionCode)); }catch(_){}
+      var el=document.getElementById(BAR); if(el&&el.parentNode) el.parentNode.removeChild(el);
+    });
+    return d;
+  }
+  function paint(){
+    if(!srv || !isWV()) return;
+    var cur=appCode(); if(cur===null) cur=LEGACY_VERSIONCODE;
+    if(!(srv.versionCode>cur)) return;
+    var dis=null; try{ dis=localStorage.getItem(DK); }catch(_){}
+    if(dis===String(srv.versionCode)) return;
+    if(!onHome()) return;
+    if(document.getElementById(BAR)) return;
+    var v=document.getElementById('view'); if(!v) return;
+    v.insertBefore(make(), v.firstChild);
+  }
+  function load(){
+    if(asked) return; asked=true;
+    if(!isWV()) return;
+    try{
+      fetch(VURL,{cache:'no-store'}).then(function(r){ return r.ok?r.json():null; }).then(function(j){
+        if(!j) return;
+        var n=parseInt(j.versionCode,10);
+        if(isNaN(n) || !j.url) return;
+        srv={versionCode:n,versionName:j.versionName||'',url:j.url};
+        paint();
+      }).catch(function(){});
+    }catch(e){}
+  }
+  load();
+  document.addEventListener('DOMContentLoaded',function(){ load(); setTimeout(paint,500); });
+  try{ new MutationObserver(function(){ paint(); }).observe(document.documentElement,{childList:true,subtree:true}); }catch(e){}
+  setInterval(paint,800);
+})();
+</script>
 </body>
 </html>
