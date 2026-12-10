@@ -8140,20 +8140,42 @@ html.dark .wa-hint{color:#93AFA8}
     var a=e.target&&e.target.closest?e.target.closest('a.wa'):null;
     if(!a) return;
     if(isApp()){
-      // جوه التطبيق: التطبيق هو اللي بيفتح واتساب. النسخ بيتم جوه نفس اللمسة (المتصفحات
-      // بترفض النسخ بعد كده)، والتوست بيظهر بس لو الصفحة فضلت ظاهرة بعد ١.٥ ثانية.
       e.preventDefault(); e.stopPropagation();
-      var copied=copyNum();
+      var left=!!document.hidden;
+      function markHidden(){ if(document.hidden) left=true; }
+      function markLeft(){ left=true; }
+      document.addEventListener('visibilitychange',markHidden);
+      window.addEventListener('pagehide',markLeft);
       var A=window.Android||null, P=window.Plan90Android||null;
       var fn=(A&&typeof A.openUrl==='function')?A.openUrl:((P&&typeof P.openUrl==='function')?P.openUrl:null);
       var started=false;
-      if(fn){ try{ fn.call(A||P, SCHEME); started=true; }catch(_){} }
+      if(fn){ try{ started=fn.call(A&&fn===A.openUrl?A:P, SCHEME)!==false; }catch(_){} }
       if(!started){ try{ window.location.href=SCHEME; }catch(_){} }
       setTimeout(function(){
-        if(document.visibilityState==='hidden') return;   // واتساب فتح — مفيش كلام
-        if(!copied) copied=copyNum();
-        say(copied ? 'اتنسخ الرقم ✓ — لو واتساب ما فتحش، ابعته من هنا'
-                   : 'افتح واتساب وابعت رسالة على الرقم ' + NUMAR);
+        document.removeEventListener('visibilitychange',markHidden);
+        window.removeEventListener('pagehide',markLeft);
+        if(left || document.hidden) return;
+        function finish(ok){
+          if(document.hidden) return;
+          say(ok ? 'اتنسخ الرقم ✓ — لو واتساب ما فتحش، ابعته من هنا'
+                 : 'افتح واتساب وابعت رسالة على الرقم ' + NUMAR);
+        }
+        var t, ok=false;
+        try{
+          t=document.createElement('textarea');
+          t.value=NUMAR; t.setAttribute('readonly','');
+          t.style.cssText='position:fixed;top:-1000px;left:0;opacity:0';
+          document.body.appendChild(t); t.select(); t.setSelectionRange(0,NUMAR.length);
+          ok=document.execCommand('copy');
+        }catch(_){}finally{ if(t && t.parentNode) t.parentNode.removeChild(t); }
+        if(ok){ finish(true); return; }
+        try{
+          if(navigator.clipboard && navigator.clipboard.writeText){
+            navigator.clipboard.writeText(NUMAR).then(function(){finish(true);},function(){finish(false);});
+            return;
+          }
+        }catch(_){}
+        finish(false);
       },1500);
       return;
     }
