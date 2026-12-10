@@ -5473,7 +5473,37 @@ var MQ=(function(){
       }
       function ask(q,ids){state[key]={q:q,ids:ids};show(q,ids,true);}
       host.addEventListener('click',function(e){var m=e.target.closest('[data-pg-mode]');if(m){var example=m.dataset.pgMode==='samples'; chat.hidden=example;samples.hidden=!example;host.querySelectorAll('[data-pg-mode]').forEach(function(c){c.setAttribute('aria-pressed',String(c===m));});return;}var b=e.target.closest('[data-pg-topic]');if(!b||!host.contains(b)||!by[b.dataset.pgTopic])return;var again=box.contains(b);ask(by[b.dataset.pgTopic][1],[b.dataset.pgTopic]);if(again)host.querySelector('.pg-topics [data-pg-topic="'+b.dataset.pgTopic+'"]').focus({preventScroll:true});});
-      form.addEventListener('submit',function(e){e.preventDefault();var q=input.value.trim();if(!q)return;ask(q,hits(q));input.value='';});
+      /* ---- المرشد: دالة Supabase، ولو أي حاجة فشلت نرجع للمطابقة المحلية زي ما هي ---- */
+      var MURSHID='https://lqmvrtxoscdpayauobsq.supabase.co/functions/v1/murshid';
+      function clearTopics(){Array.prototype.forEach.call(topic.children,function(b){b.setAttribute('aria-pressed','false');});}
+      function paintRemote(q,ans,srcs){
+        box.textContent='';
+        p(put('pg-user'),q);
+        var bot=put('pg-bot');face('explain');
+        var el=document.createElement('p');el.className='pg-ans';el.textContent=ans.replace(/\*\*/g,'');bot.appendChild(el);
+        if(srcs&&srcs.length){var s=document.createElement('div');s.className='pg-src';srcs.forEach(function(x){var b=document.createElement('span');b.textContent=String(x);s.appendChild(b);});bot.appendChild(s);}
+        clearTopics();
+        log.scrollTop=Math.max(0,box.offsetTop-4);
+      }
+      function remoteAnswer(q){
+        box.textContent='';state[key]=null;
+        p(put('pg-user'),q);
+        var bot=put('pg-bot');
+        var pend=document.createElement('p');pend.className='pg-think';pend.textContent='بيفكر…';bot.appendChild(pend);
+        var done=false,ctrl=window.AbortController?new AbortController():null;
+        var timer=setTimeout(function(){if(done)return;done=true;try{if(ctrl)ctrl.abort();}catch(e){}ask(q,hits(q));},8000);
+        fetch(MURSHID,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:q}),signal:ctrl?ctrl.signal:undefined})
+          .then(function(r){return r.text().then(function(t){var j=null;try{j=JSON.parse(t);}catch(e){}return j;});})
+          .then(function(j){
+            if(done)return;done=true;clearTimeout(timer);
+            var ans=(j&&typeof j.answer==='string')?j.answer.trim():'';
+            if(j&&j.ok&&ans){paintRemote(q,ans,j.sources);return;}
+            if(j&&j.error==='daily_cap'&&ans){paintRemote(q,ans,null);return;}
+            ask(q,hits(q));
+          })
+          .catch(function(){if(done)return;done=true;clearTimeout(timer);ask(q,hits(q));});
+      }
+      form.addEventListener('submit',function(e){e.preventDefault();var q=input.value.trim();if(!q)return;input.value='';remoteAnswer(q);});
       if(state[key])show(state[key].q,state[key].ids,true);else face('welcome');
     }
     function cta(){return '<button class="pg-entry" type="button" data-pg-open aria-haspopup="dialog"><span class="pg-icon" aria-hidden="true">'+GUIDE_ICON+'</span><span><b>أول مرة هنا؟</b><small>افتح دليل التطبيق من غير تسجيل</small></span><span class="pg-arrow" aria-hidden="true">‹</span></button>';}
@@ -8968,6 +8998,7 @@ html.dark .p90-guide,html.dark .pg-entry,html.dark .pg-dialog{--pg-ink:#EAF6F2;-
 .pg-transcript{position:relative;display:flex;flex-direction:column;gap:8px;max-height:35vh;max-height:37dvh;min-height:94px;overflow:auto;overscroll-behavior:contain;padding:10px;background:var(--pg-white);border:1px solid var(--pg-line);border-radius:13px;scrollbar-width:thin}
 .pg-turn{display:flex;flex-direction:column;gap:8px}.pg-turn:empty{display:none}
 .pg-bubble{font-size:13px;line-height:1.55;max-width:95%;padding:7px 10px;color:var(--pg-ink);overflow-wrap:anywhere}.pg-bubble p{margin:0}.pg-bubble p+p,.pg-bubble strong+p{margin-top:5px}.pg-bubble strong{font-size:13px;color:var(--pg-strong)}
+.pg-think{opacity:.7}.pg-ans{white-space:pre-wrap}.pg-src{margin-top:6px;display:flex;flex-wrap:wrap;gap:4px}.pg-src span{font-size:10.5px;padding:2px 6px;border-radius:8px;border:1px solid var(--pg-line);color:var(--pg-muted);background:var(--pg-white)}
 .pg-bot{align-self:flex-start;border-radius:12px 4px 12px 12px;background:var(--pg-soft)}.pg-user{align-self:flex-end;border-radius:4px 12px 12px 12px;border:1px solid var(--pg-line)}
 .pg-topics,.pg-related{display:flex;flex-wrap:wrap;gap:4px}.pg-topics{margin:10px 0}.pg-related{margin-top:7px}
 .pg-topics button,.pg-related button{padding:3px 7px;min-height:30px;line-height:1.35;color:var(--pg-strong);border:1px solid var(--pg-line);border-radius:10px;background:var(--pg-white);font-size:11px;font-weight:600}.pg-topics button[aria-pressed="true"]{background:var(--pg-soft);border-color:var(--pg-strong)}
