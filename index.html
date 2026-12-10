@@ -5702,6 +5702,16 @@ var Sync = (function () {
         render(); window.scrollTo(0, 0);
       });
     });
+    /* صف الأذكار كله يفتح العدّاد: السهم والمساحات الفاضية كانت ميتة */
+    Array.prototype.forEach.call(view.querySelectorAll('.zkrow'), function (row) {
+      row.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('[data-zk],[data-zbox],[data-grip]')) return;
+        var b = row.querySelector('[data-zk]');
+        if (!b) return;
+        S.tab = 'adhkar'; S.adh = b.dataset.zk; S.adhDay = b.dataset.zkd || null;
+        render(); window.scrollTo(0, 0);
+      });
+    });
     Array.prototype.forEach.call(view.querySelectorAll('[data-zc]'), function (b) {
       b.addEventListener('click', function () {
         var s = S.adhDay || todayISO(), g = b.dataset.g, i = +b.dataset.zc;
