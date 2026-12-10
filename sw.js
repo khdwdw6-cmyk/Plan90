@@ -8,7 +8,7 @@
    ========================================================================== */
 'use strict';
 
-var VERSION = 'plan90-v5-2026-12-11c';
+var VERSION = 'plan90-v6-2026-12-11';
 var CORE = [
   './',
   './index.html',
@@ -19,7 +19,12 @@ var CORE = [
   './audio/reminder.m4a',
   './audio/achievement.m4a',
   './quran/tanzil-uthmani.txt',
-  './quran/AmiriQuran.ttf'
+  './quran/AmiriQuran.ttf',
+  './manifest.webmanifest',
+  './apple-touch-icon.png',
+  './icon-192.png',
+  './icon-512.png',
+  './icon-512-maskable.png'
 ];
 /* فصول السيرة: بتتحمّل عند الطلب، وبتتخزّن هنا في الخلفية عشان القراءة أوفلاين تفضل شغالة */
 var SIRA = [];
@@ -106,19 +111,30 @@ self.addEventListener('fetch', function (e) {
 });
 
 /* ---------- إشعارات الموبايل (push) ---------- */
+/* كل مسار لازم ينتهي بإشعار ظاهر: iOS بيرفض الـpush لو مفيش إشعار،
+   ومفيش أي سبب يخلّي رسالة توصل وتختفي. */
+var PUSH_FALLBACK = 'افتح الخطة وشوف مهام النهاردة.';
 self.addEventListener('push', function (e) {
   var data = {};
   try { data = e.data ? e.data.json() : {}; } catch (err) {
     try { data = { body: e.data ? e.data.text() : '' }; } catch (e2) { data = {}; }
   }
+  if (!data || typeof data !== 'object') data = {};
   var title = data.title || 'خطة ٩٠ يوم';
-  var body = data.body || '';
-  if (!body) return;
-  e.waitUntil(self.registration.showNotification(title, {
+  var body = String(data.body || '').trim() || PUSH_FALLBACK;
+  var opts = {
     body: body,
-    icon: data.icon || undefined,
-    badge: data.badge || undefined,
+    icon: data.icon || './icon-192.png',
+    badge: data.badge || './icon-192.png',
+    dir: 'rtl',
+    lang: 'ar',
+    tag: data.tag || 'plan90-push',
     data: { url: data.url || './' }
+  };
+  e.waitUntil(self.registration.showNotification(title, opts).catch(function () {
+    return self.registration.showNotification('خطة ٩٠ يوم', {
+      body: body, dir: 'rtl', lang: 'ar', data: { url: './' }
+    });
   }));
 });
 
