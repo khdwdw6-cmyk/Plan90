@@ -903,7 +903,7 @@ html.dark .adm-ver.old{color:#F0B27A}
 .offbar .ob-btn:active{background:rgba(232,176,92,.18)}
 body.is-offline [data-k],body.is-offline [data-q],body.is-offline [data-juz],body.is-offline [data-juzreset]{opacity:.45}
 /* مساحة تحت المحتوى بقدر ارتفاع شريط الأوفلاين — مفيش مهمة تختفي تحته */
-body.is-offline #view{padding-bottom:92px}
+body.is-offline #view{padding-bottom:calc(var(--offh,96px) + 8px)}
 #toast{position:fixed;left:50%;transform:translateX(-50%) translateY(8px);bottom:calc(152px + env(safe-area-inset-bottom));
   z-index:130;max-width:min(88vw,420px);padding:10px 15px;border-radius:14px;font-size:12.5px;line-height:1.6;
   color:#04231D;background:linear-gradient(180deg,#B9F7E2,#8FEBCB);box-shadow:0 16px 34px -16px #000;
@@ -1267,13 +1267,36 @@ html.dark .mqPage{border-color:rgba(105,223,183,.23)}
   }
   function markSync() { writeJSON(SKEY, { t: Date.now() }); }
   function bar() { return document.getElementById('offbar'); }
+  function fitBar() {
+    var b = bar(); var root = document.documentElement;
+    if (!b || b.hidden || !OFF) { root.style.setProperty('--offh', '0px'); return; }
+    var r = b.getBoundingClientRect();
+    var h = Math.round(window.innerHeight - r.top) + 10;   // ارتفاع الشريط + المسافة تحته + هامش
+    if (!(h > 0)) h = 96;
+    root.style.setProperty('--offh', h + 'px');
+    fitMq();
+  }
+  function fitMq() {
+    var pg = document.getElementById('mqPage'); if (!pg) return;
+    var b = bar();
+    if (!OFF || !b || b.hidden) { if (pg.style.maxHeight) { pg.style.maxHeight = ''; } return; }
+    var avail = Math.round(b.getBoundingClientRect().top - pg.getBoundingClientRect().top - 10);
+    if (avail < 220) { if (pg.style.maxHeight) pg.style.maxHeight = ''; return; }
+    var cur = parseFloat(pg.style.maxHeight || '0');
+    if (Math.abs(cur - avail) > 2) {
+      pg.style.maxHeight = avail + 'px';
+      try { window.dispatchEvent(new Event('resize')); } catch (e) { }
+    }
+  }
   function paintBar() {
     var b = bar(); if (!b) return;
-    if (!OFF) { b.hidden = true; return; }
+    if (!OFF) { b.hidden = true; fitBar(); return; }
     b.innerHTML = '<div class="ob-ic">' + ICON_WIFI + '</div>' +
-      '<div class="ob-tx"><span>مفيش نت · الجدول للقراءة بس · آخر تحديث</span><b>' + lastSyncTxt() + '</b></div>' +
+      '<div class="ob-tx"><span>مفيش نت · القرآن والأحاديث والمصحف شغالين · آخر تحديث</span><b>' + lastSyncTxt() + '</b></div>' +
       '<button class="ob-btn" id="obRetry">جرّب تاني</button>';
     b.hidden = false;
+    fitBar();
+    requestAnimationFrame(fitBar);
   }
   function toast(msg) {
     var el = document.getElementById('toast'); if (!el) return;
@@ -1291,6 +1314,7 @@ html.dark .mqPage{border-color:rgba(105,223,183,.23)}
     OFF = v;
     document.body.classList.toggle('is-offline', OFF);
     paintBar();
+    try { window.dispatchEvent(new Event('resize')); } catch (e) { }
     if (!OFF) {
       markSync();
       if (window.Sync && typeof window.Sync.pull === 'function' && window.Sync.on && window.Sync.on()) {
@@ -1299,6 +1323,16 @@ html.dark .mqPage{border-color:rgba(105,223,183,.23)}
       if (!silent) toast('النت رجع — كل حاجة بقت شغالة تاني');
     }
   }
+  try {
+    window.addEventListener('resize', function () { setTimeout(fitBar, 30); });
+    window.addEventListener('orientationchange', function () { setTimeout(fitBar, 120); });
+    if (window.ResizeObserver) {
+      var _ro = new ResizeObserver(function () { fitBar(); });
+      _ro.observe(document.getElementById('offbar'));
+      var _ro2 = new ResizeObserver(function () { if (OFF) fitMq(); });
+      _ro2.observe(document.getElementById('view'));
+    }
+  } catch (e) { }
   function probe(cb) {
     var done = false;
     var t = setTimeout(function () { if (!done) { done = true; cb(false); } }, 4500);
@@ -3977,7 +4011,7 @@ html.dark .mqPage{border-color:rgba(105,223,183,.23)}
     if (!box) return;
     var open = !box.hasAttribute('hidden');
     if (open) { box.setAttribute('hidden', ''); b.textContent = 'الشرح'; b.setAttribute('aria-expanded', 'false'); }
-    else { box.removeAttribute('hidden'); b.textContent = 'إخفاء الشرح'; b.setAttribute('aria-expanded', 'true'); }
+    else { box.removeAttribute('hidden'); b.textContent = 'إخفاء الشرح'; b.setAttribute('aria-expanded', 'true'); if (window.__p90hadithRead) window.__p90hadithRead(); }
   });
 
   window.HADITH = { html: html, bind: bind, data: H, norm: norm, listHTML: listHTML };
@@ -4741,6 +4775,63 @@ var Sync = (function () {
   function inExams(s) { var e = examsWindow(); return !!e && s >= e.from && s <= e.to; }
   function fmtISO(s) { var d = parseISO(s); return ar(d.getDate()) + ' ' + MONTHS[d.getMonth()]; }
 
+  /* ==================== خطة المراجعة ====================
+     بتتولد لوحدها من مواعيد الامتحانات: آخر ٦ أيام قبل أول امتحان بتتقسم
+     على كل الأيام اللي درسها الطالب، فكل يوم مراجعة بياخد شريحة متسلسلة.
+     مفيش تخزين — أي تغيير في مواعيد الامتحانات بيعيد توليدها. */
+  var REV_SPAN = 6, REV_MIN = 25;
+  function revPreDays() {
+    var w = examsWindow(); if (!w) return [];
+    var out = [];
+    for (var i = REV_SPAN; i >= 1; i--) { var d = addDays(w.from, -i); if (d >= D.start) out.push(d); }
+    return out;
+  }
+  function revStudiedDays() {
+    var w = examsWindow(); if (!w) return [];
+    var out = [], last = addDays(w.from, -1), guard = 0;
+    for (var d = D.start; d <= last && guard < 800; d = addDays(d, 1), guard++) { if (meta(d)) out.push(d); }
+    return out;
+  }
+  var _revCache = null, _revKey = '';
+  function revChunks() {
+    var w = examsWindow();
+    var key = w ? (w.from + '|' + w.to) : 'none';
+    if (_revCache && _revKey === key) return _revCache;
+    _revKey = key; _revCache = [];
+    var days = revPreDays(); if (!days.length) return _revCache;
+    var st = revStudiedDays(), n = days.length, per = Math.ceil(st.length / n);
+    for (var i = 0; i < n; i++) {
+      if (!st.length || i * per >= st.length) { _revCache.push({ d: days[i], from: null, to: null, n: 0 }); continue; }
+      var a = st[Math.min(i * per, st.length - 1)], b = st[Math.min((i + 1) * per - 1, st.length - 1)];
+      _revCache.push({ d: days[i], from: a, to: b, n: Math.min((i + 1) * per, st.length) - i * per });
+    }
+    return _revCache;
+  }
+  function revFreeSlot(list, from, latest) {
+    for (var t = from; t <= latest; t += 5) {
+      var clash = false;
+      for (var i = 0; i < list.length; i++) {
+        var b = list[i]; if (!b.s && b.s !== 0) continue;
+        var be = (b.e || b.s + 20);
+        if (t < be && t + REV_MIN > b.s) { clash = true; break; }
+      }
+      if (!clash) return t;
+    }
+    /* اليوم مليان مذاكرة — الجلسة بتتحط قبل بلوك المذاكرة بالظبط وبتتعرض
+       كسطر «جلسة مراجعة · ٢٥ دقيقة» من غير توقيت، مش بلوك مستقل بيزحم الجدول */
+    for (var k = 0; k < list.length; k++) { if (list[k].s >= from) return list[k].s; }
+    return from;
+  }
+  function revFor(s) {
+    var c = revChunks();
+    for (var i = 0; i < c.length; i++) if (c[i].d === s) return { i: i, c: c[i] };
+    return null;
+  }
+  function revLabel(c) {
+    if (!c.from) return 'مراجعة عامة لما درسته';
+    return c.from === c.to ? 'مراجعة: ' + fmtISO(c.from) : 'مراجعة: ' + fmtISO(c.from) + ' – ' + fmtISO(c.to);
+  }
+
   function meta(s) {
     var i = idxOf(s), ph = null, k;
     for (k = 0; k < PHASES.length; k++) if (s >= PHASES[k].from && s <= PHASES[k].to) ph = PHASES[k];
@@ -4788,6 +4879,11 @@ var Sync = (function () {
   if (!db.order) db.order = {};
   if (!db.token) db.token = null;
   if (!db.exams || !db.exams.from || !db.exams.to || db.exams.from > db.exams.to) db.exams = null;
+  /* تذكير التمرين اليومي — إعداد بس، من غير أي منطق تمرين.
+     الموديول الجديد هو اللي هيسأل Plan90Reminder.due() ويعرض التذكير. */
+  if (!db.reminder || typeof db.reminder !== 'object') db.reminder = { on: false, time: '18:30' };
+  if (typeof db.reminder.on !== 'boolean') db.reminder.on = false;
+  if (!/^\d{2}:\d{2}$/.test(db.reminder.time || '')) db.reminder.time = '18:30';
   if (typeof db.examsAsked !== 'boolean') db.examsAsked = false;
   /* الأصوات: مكتومة افتراضيًا. sfxSet = المستخدم اختار بنفسه (وقتها بس بيتأثر صوت الأذان). */
   var _hadMute = (typeof db.sfxMuted === 'boolean') ? db.sfxMuted : null;
@@ -5030,7 +5126,8 @@ var MQ=(function(){
     E.addEventListener('error',function(){if(E.error && wanted){if(isIntro)play(selected,true,false);else failure(request);}});
     return E;
   }
-  function failure(token){if(token!==request)return;wanted=false;playing=false;sourceKey=null;statusLabel();say('التلاوة مش متاحة دلوقتي. جرّب تشغيلها تاني.');}
+  function failure(token){if(token!==request)return;wanted=false;playing=false;sourceKey=null;statusLabel();
+    say(navigator.onLine ? 'التلاوة مش متاحة دلوقتي. جرّب تشغيلها تاني.' : 'التلاوة محتاجة نت. باقي المصحف والنص شغالين من غير نت.');}
   function stop(){request++;wanted=false;playing=false;sourceKey=null;isIntro=false;if(E){E.pause();E.removeAttribute('src');E.load();}statusLabel();}
   function play(n,restart,intro){
     if(!root || !D || n<0 || n>=6236)return;
@@ -5210,6 +5307,16 @@ var MQ=(function(){
     var p = prayer(s), m = meta(s);
     if (!p || !m) return [];
     var list = applySlots(E.build(s, p, { phase: m.phase, type: m.type, fasting: m.fasting }), slotsFor(s));
+    var rv = revFor(s);
+    if (rv && !isHoliday(s)) {
+      /* أول فجوة فاضية ٢٥ دقيقة بعد العصر — عشان الجلسة تتحط في ميعاد معقول
+         ومتزحمش أي مهمة تانية، والترتيب يفضل زمني */
+      var st = revFreeSlot(list, 16 * 60, 21 * 60);
+      var blk = { k: 'rev' + (rv.i + 1), label: revLabel(rv.c), act: true, s: st, e: st + REV_MIN, sub: true };
+      var at = list.length;
+      for (var j = 0; j < list.length; j++) { if (list[j].s > st) { at = j; break; } }
+      list.splice(at, 0, blk);
+    }
     if (isHoliday(s)) list = holidayBlocks(list);
     return raw ? markOrder(list) : applyOrder(list, s);
   }
@@ -5568,6 +5675,11 @@ var MQ=(function(){
 
   window.__p90render = render;   // يستخدمها موديول الأوفلاين لإعادة الرسم
   window.__p90openDay = function (s) { S.admin = false; S.tab = 'today'; S.dayView = s || null; S.adhDay = null; render(); };
+  window.__p90hadithRead = function () {
+    var t = todayISO();
+    if (!db.ticks[t]) db.ticks[t] = [];
+    if (db.ticks[t].indexOf('hadith') < 0) { db.ticks[t].push('hadith'); save(); }
+  };
 
   function loginView() {
     var isNew = mode === 'new', lg = legacy;
@@ -5712,6 +5824,7 @@ var MQ=(function(){
     h += '<div style="padding:0 18px 12px"><button class="btn ghost" data-holiday="' + s + '" aria-pressed="' + (isHoliday(s) ? 'true' : 'false') + '" style="width:100%">' + (isHoliday(s) ? 'شيل الإجازة من اليوم ده' : 'علّم اليوم إجازة') + '</button></div>';
     h += ramadanBanner();
     h += examsBanner();
+    h += revBanner(s);
     h += '<div class="prayers">' + [['الفجر', p.fajr], ['الظهر', p.dhuhr], ['العصر', p.asr], ['المغرب', p.maghrib], ['العشاء', p.isha]].map(function (x) {
       return '<div class="p' + (x[1] === nextT ? ' next' : '') + '"><b>' + x[0] + '</b><i>' + fmt(x[1]) + '</i></div>';
     }).join('') + '</div>';
@@ -5756,7 +5869,7 @@ var MQ=(function(){
         '<span class="pray">' + ic + '</span><div class="body"><div class="t">' + b.label + '</div></div>' +
         '<span class="s">' + fmt(b.s) + '</span></div>';
     }
-    var range = b.e ? fmt(b.s) + ' – ' + fmt(b.e) : fmt(b.s);
+    var range = b.sub ? ('جلسة مراجعة · ' + ar(REV_MIN) + ' دقيقة') : (b.e ? fmt(b.s) + ' – ' + fmt(b.e) : fmt(b.s));
     var grip = b._t ? '<span class="grip" data-grip="1">' + GRIP_ICO + '</span>' : '';
     var task='<button class="task" data-k="' + b.k + '" data-d="' + s + '"' +
       (b._t ? ' data-tok="' + b._t + '" data-seg="' + b._g + '"' : '') + ' aria-pressed="' + on + '">' +
@@ -5814,9 +5927,205 @@ var MQ=(function(){
       }).join('') + '</div>' +
       '<div style="padding:0 18px"><div class="list">' + list.map(function (s, i) {
         return '<div class="skill"><div class="n"><i>' + ar(i + 1) + '</i><span>' + s.n + '</span></div>' +
-          '<div class="links"><a href="' + s.a + '" target="_blank" rel="noopener"><b>كورس عربي مجاني</b> ↗</a>' +
-          '<a href="' + s.e + '" target="_blank" rel="noopener"><b>كورس إنجليزي مجاني</b> ↗</a></div></div>';
+          '<div class="links"><a href="' + s.a + '" target="_blank" rel="noopener"><b>كورس عربي</b> ↗</a>' +
+          '<a href="' + s.e + '" target="_blank" rel="noopener"><b>كورس إنجليزي</b> ↗</a></div></div>';
       }).join('') + '</div></div>' + noteBox();
+  }
+
+
+
+  /* ==================== الستريك والشارات ==================== */
+  function daysWithAny(keys) {
+    var n = 0, k, i;
+    for (k in db.ticks) {
+      var arr = db.ticks[k] || [];
+      for (i = 0; i < keys.length; i++) { if (arr.indexOf(keys[i]) >= 0) { n++; break; } }
+    }
+    return n;
+  }
+  function totalPages() { var n = 0, k; for (k in db.pages) n += db.pages[k]; return n; }
+  function bestStreak() {
+    var best = 0, run = 0, i, s2, t = todayISO();
+    for (i = 0; i < 90; i++) {
+      s2 = addDays(D.start, i);
+      if (s2 > t) break;
+      if (meta(s2) && isComplete(s2)) { run++; if (run > best) best = run; } else run = 0;
+    }
+    return best;
+  }
+  function badgeDefs() {
+    var st = streak(), best = bestStreak(), pg = totalPages();
+    var hd = daysWithAny(['hadith']), ad = daysWithAny(['adhkar_pm', 'adhkar_ev', 'adhkar_sleep']);
+    var full = totalComplete();
+    return [
+      { id: 'st3', name: '٣ أيام ورا بعض', v: best, goal: 3, ico: 'flame' },
+      { id: 'st7', name: 'أسبوع كامل', v: best, goal: 7, ico: 'flame' },
+      { id: 'st30', name: 'شهر كامل', v: best, goal: 30, ico: 'flame' },
+      { id: 'pg100', name: '١٠٠ صفحة ورد', v: pg, goal: 100, ico: 'book' },
+      { id: 'hd7', name: '٧ أيام حديث', v: hd, goal: 7, ico: 'check' },
+      { id: 'ad30', name: '٣٠ يوم أذكار', v: ad, goal: 30, ico: 'check' },
+      { id: 'day90', name: 'الخطة كاملة', v: full, goal: 90, ico: 'spark' }
+    ];
+  }
+  function streakView() {
+    var st = streak(), best = bestStreak(), list = badgeDefs();
+    var got = list.filter(function (b) { return b.v >= b.goal; }).length;
+    var html = '<div class="sec"><div class="sec-head"><h2>الستريك والشارات</h2><span class="meta">' + ar(got) + ' من ' + ar(list.length) + ' شارة</span></div>' +
+      '<div class="muted" style="font-size:11px;margin:-4px 2px 8px">الشارات دي من أول يوم في الخطة، مش من الأسبوع بس.</div>' +
+      '<div class="stk"><div class="stk-i">' + I.flame + '</div>' +
+      '<div class="stk-t"><b>' + ar(st) + '</b><span>' + (st === 1 ? 'يوم ورا بعض' : 'أيام ورا بعض') + '</span></div>' +
+      '<div class="stk-b"><b>' + ar(best) + '</b><span>أطول سلسلة</span></div></div>' +
+      '<div class="bdg-grid">';
+    list.forEach(function (b) {
+      var on = b.v >= b.goal;
+      html += '<div class="bdg' + (on ? ' on' : '') + '">' +
+        '<span class="bdg-i">' + (I[b.ico] || I.check) + '</span>' +
+        '<b>' + b.name + '</b>' +
+        '<small dir="ltr">' + (on ? 'اتفتحت' : ar(Math.min(b.v, b.goal)) + ' / ' + ar(b.goal)) + '</small>' +
+        '</div>';
+    });
+    return html + '</div></div>';
+  }
+
+  /* ==================== كارت صورة الأسبوع ==================== */
+  function weekRange() {
+    var t = todayISO(), a = addDays(t, -6);
+    return fmtDay(a) + ' – ' + fmtDay(t);
+  }
+  function drawWeekCard() {
+    var w = weekStats(), W = 1080, H = 1350;
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var x = cv.getContext('2d');
+    var dark = document.documentElement.classList.contains('dark');
+    var bg = dark ? '#08120F' : '#F8FBFA', ink = dark ? '#EAF6F1' : '#0C4137';
+    var mut = dark ? '#8FB3A8' : '#5C7C73', tile = dark ? '#0F201B' : '#FFFFFF';
+    var edge = dark ? 'rgba(105,223,183,.16)' : 'rgba(12,65,55,.09)';
+    var mint = '#06D6A0', deep = dark ? '#0B2C24' : '#0C4137';
+    function rr(px, py, pw, ph, r) {
+      x.beginPath();
+      x.moveTo(px + r, py); x.lineTo(px + pw - r, py); x.quadraticCurveTo(px + pw, py, px + pw, py + r);
+      x.lineTo(px + pw, py + ph - r); x.quadraticCurveTo(px + pw, py + ph, px + pw - r, py + ph);
+      x.lineTo(px + r, py + ph); x.quadraticCurveTo(px, py + ph, px, py + ph - r);
+      x.lineTo(px, py + r); x.quadraticCurveTo(px, py, px + r, py); x.closePath();
+    }
+    x.fillStyle = bg; x.fillRect(0, 0, W, H);
+    x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    function num(t, px, py, font, color) {
+      x.save(); x.direction = 'ltr'; x.font = font; x.fillStyle = color; x.fillText(t, px, py); x.restore();
+    }
+
+    x.fillStyle = mint; x.beginPath(); x.arc(960, 108, 44, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#062B22'; x.font = '700 30px Amiri, PlexArabic, sans-serif'; x.fillText('٩٠', 960, 112);
+    x.textAlign = 'right'; x.fillStyle = ink; x.font = '600 46px PlexArabic, sans-serif';
+    x.fillText('خطة ٩٠ يوم', 886, 92);
+    x.fillStyle = mut; x.font = '400 30px PlexArabic, sans-serif';
+    x.fillText((db.student.name || '') + ' · ' + weekRange(), 886, 140);
+
+    x.textAlign = 'center'; x.fillStyle = ink; x.font = '600 52px PlexArabic, sans-serif';
+    x.fillText('أسبوعك مع الخطة', W / 2, 268);
+
+    var cx = W / 2, cy = 500, r = 160;
+    x.lineWidth = 26; x.strokeStyle = edge; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.stroke();
+    x.strokeStyle = mint; x.lineCap = 'round';
+    x.beginPath(); x.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (w.pct / 100)); x.stroke();
+    num(ar(w.pct), cx, cy - 6, '700 ' + (w.pct >= 100 ? 104 : 128) + 'px PlexArabic, sans-serif', ink);
+    x.fillStyle = mut; x.font = '400 34px PlexArabic, sans-serif'; x.fillText('نسبة الالتزام', cx, cy + 92);
+
+    var tiles = [
+      [ar(w.pages), 'صفحة ورد في الأسبوع'],
+      [ar(w.adh) + ' / ' + ar(w.days), 'أيام أذكار'],
+      [ar(w.had) + ' / ' + ar(w.days), 'أيام حديث'],
+      [ar(w.full), 'يوم كامل']
+    ];
+    var tw = 452, th = 158, gap = 22, x0 = (W - tw * 2 - gap) / 2, y0 = 730;
+    tiles.forEach(function (t, i) {
+      var px = x0 + (i % 2) * (tw + gap), py = y0 + Math.floor(i / 2) * (th + gap);
+      x.fillStyle = tile; rr(px, py, tw, th, 34); x.fill();
+      x.strokeStyle = edge; x.lineWidth = 2; rr(px, py, tw, th, 34); x.stroke();
+      num(t[0], px + tw / 2, py + 66, '600 56px PlexArabic, sans-serif', ink);
+      x.fillStyle = mut; x.font = '400 28px PlexArabic, sans-serif';
+      x.fillText(t[1], px + tw / 2, py + 122);
+    });
+
+    var sy = y0 + th * 2 + gap + 50;
+    x.fillStyle = deep; rr(W / 2 - 300, sy - 44, 600, 88, 44); x.fill();
+    x.fillStyle = mint; x.font = '600 38px PlexArabic, sans-serif';
+    x.fillText('سلسلة ' + ar(w.streak) + (w.streak > 2 ? ' أيام' : ' يوم') + ' ورا بعض', W / 2, sy + 2);
+
+    var earned = badgeDefs().filter(function (b) { return b.v >= b.goal; }).slice(0, 3);
+    if (earned.length) {
+      var labels = earned.map(function (b) { return b.name; });
+      var chipY = H - 168, chipH = 54;
+      x.font = '600 24px PlexArabic, sans-serif';
+      var widths = labels.map(function (t) { x.font = '600 24px PlexArabic, sans-serif'; return Math.ceil(x.measureText(t).width) + 52; });
+      var totalW = widths.reduce(function (a, b) { return a + b; }, 0) + (labels.length - 1) * 16;
+      var px0 = W / 2 - totalW / 2;
+      labels.forEach(function (t, i) {
+        var cw = widths[i];
+        x.fillStyle = dark ? 'rgba(6,214,160,.14)' : 'rgba(6,214,160,.12)';
+        rr(px0, chipY, cw, chipH, 27); x.fill();
+        x.strokeStyle = 'rgba(6,214,160,.45)'; x.lineWidth = 1.5; rr(px0, chipY, cw, chipH, 27); x.stroke();
+        x.fillStyle = dark ? '#9FF3DA' : '#0A7859';
+        x.font = '600 24px PlexArabic, sans-serif';
+        x.fillText(t, px0 + cw / 2, chipY + chipH / 2 + 2);
+        px0 += cw + 16;
+      });
+    }
+
+    x.fillStyle = mut; x.font = '400 25px PlexArabic, sans-serif';
+    x.fillText(ar(w.done) + ' من ' + ar(w.acts) + ' مهمة في ' + ar(w.days) + (w.days > 2 ? ' أيام' : ' يوم'), W / 2, H - 74);
+    x.fillStyle = mint; x.font = '600 23px PlexArabic, sans-serif';
+    x.fillText('الشارات دي من أول يوم في الخطة · من غير نت · خطة ٩٠ يوم', W / 2, H - 32);
+    return cv;
+  }
+
+  function openWeekCard() {
+    var cv = drawWeekCard();
+    var old = document.getElementById('weekCardBox'); if (old) old.remove();
+    var dlg = document.createElement('dialog');
+    dlg.id = 'weekCardBox'; dlg.className = 'wc-dlg';
+    dlg.innerHTML = '<div class="wc-sheet" aria-label="كارت الأسبوع">' +
+      '<div class="wc-head"><b>كارت الأسبوع</b><button class="wc-x" data-wc="close" aria-label="اقفل">×</button></div>' +
+      '<div class="wc-img"></div>' +
+      '<div class="wc-acts"><button class="btn" data-wc="share">شارك على واتساب</button>' +
+      '<button class="btn ghost" data-wc="save">نزّل الصورة</button></div>' +
+      '<div class="wc-note">الصورة بتتولد على جهازك — مفيش نت ومفيش رفع لأي مكان.</div></div>';
+    document.body.appendChild(dlg);
+    var holder = dlg.querySelector('.wc-img'); cv.className = 'wc-canvas'; holder.appendChild(cv);
+    try { dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); }
+    dlg.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-wc]') : null;
+      if (!b) { if (e.target === dlg) dlg.close(); return; }
+      var a = b.getAttribute('data-wc');
+      if (a === 'close') { dlg.close(); return; }
+      if (a === 'save') { downloadWeekCard(cv); return; }
+      if (a === 'share') { shareWeekCard(cv); return; }
+    });
+    dlg.addEventListener('close', function () { dlg.remove(); }, { once: true });
+  }
+  function weekCardBlob(cv, cb) {
+    if (cv.toBlob) cv.toBlob(cb, 'image/png');
+    else {
+      var d = cv.toDataURL('image/png').split(',')[1], bin = atob(d), arr = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      cb(new Blob([arr], { type: 'image/png' }));
+    }
+  }
+  function downloadWeekCard(cv) {
+    weekCardBlob(cv, function (blob) {
+      var u = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = u; a.download = 'plan90-week.png'; document.body.appendChild(a); a.click();
+      setTimeout(function () { a.remove(); URL.revokeObjectURL(u); }, 4000);
+    });
+  }
+  function shareWeekCard(cv) {
+    weekCardBlob(cv, function (blob) {
+      var f = null;
+      try { f = new File([blob], 'plan90-week.png', { type: 'image/png' }); } catch (e) { f = null; }
+      if (f && navigator.canShare && navigator.canShare({ files: [f] })) {
+        navigator.share({ files: [f], title: 'كارت الأسبوع · خطة ٩٠ يوم' }).catch(function () { });
+      } else downloadWeekCard(cv);
+    });
   }
 
   function meView() {
@@ -5829,7 +6138,7 @@ var MQ=(function(){
       '<div class="stat"><div class="k">' + ar(pg) + '</div><div class="l">صفحة قرآن</div></div>' +
       '<div class="stat"><div class="k" dir="ltr" style="text-align:right">' + ar(doneCount(t)) + '/' + ar(actsOf(t).length) + '</div><div class="l">مهام النهاردة</div></div>' +
       '</div>' +
-      weeklyCard() + khatmaCard() + soundCard() +
+      streakView() + weeklyCard() + khatmaCard() + soundCard() +
       '<div class="sec"><div class="sec-head"><h2>مواعيدك</h2></div><div class="list">' +
       '<button class="rowlink" data-slots="1"><span class="ico">' + I.cal + '</span><span class="tx"><b>المواعيد الثابتة</b><small>' + slotsCount(db.slots) + '</small></span><span class="go">' + I.back + '</span></button>' +
       '<button class="rowlink" data-exams="1"><span class="ico">' + I.cal + '</span><span class="tx"><b>مواعيد امتحاناتك</b><small>' + examsStatus() + '</small></span><span class="go">' + I.back + '</span></button>' +
@@ -7213,6 +7522,24 @@ var MQ=(function(){
       '<button class="btn ghost" data-exam-later="1">بعدين</button></div></div>';
   }
 
+  function revBanner(s) {
+    var w = examsWindow(), c = revChunks();
+    if (!w || !c.length) return '';
+    var mine = revFor(s);
+    var head = mine ? ('مراجعة النهاردة: ' + revLabel(mine.c)) : '';
+    var rows = c.map(function (x, i) {
+      var done = isDone(x.d, 'rev' + (i + 1));
+      return '<div class="revrow' + (x.d === s ? ' on' : '') + '">' +
+        '<span class="revd">' + fmtISO(x.d) + '</span>' +
+        '<span class="revl">' + revLabel(x) + '</span>' +
+        '<span class="revk">' + (x.d < todayISO() ? (done ? '✓' : '—') : (x.n ? ar(x.n) + ' يوم' : '')) + '</span></div>';
+    }).join('');
+    return '<div class="rrev"><div class="rt">' + I.cal + ' خطة المراجعة — ' + ar(c.length) + ' جلسات قبل الامتحانات</div>' +
+      '<div class="rx">' + (head ? head + ' · ' : '') + 'آخر ' + ar(c.length) + ' أيام قبل ' + fmtISO(w.from) +
+      ' مقسومة على اللي درسته. بتتغير لوحدها لو غيّرت مواعيد الامتحانات.</div>' +
+      '<div class="revlist">' + rows + '</div></div>';
+  }
+
   function examsView() {
     var u = examsUser(), e = examsWindow();
     return '<div class="login slotscreen">' +
@@ -7303,17 +7630,19 @@ var MQ=(function(){
   }
 
   function weekStats() {
-    var o = { days: 0, full: 0, done: 0, acts: 0, pages: 0, ans: 0, streak: 0, pct: 0 };
+    var o = { days: 0, full: 0, done: 0, acts: 0, pages: 0, ans: 0, streak: 0, pct: 0, adh: 0, had: 0 };
     var t = todayISO(), i, s, m, a, d;
     for (i = 6; i >= 0; i--) {
       s = addDays(t, -i);
-      m = meta(s); if (!m) continue;
       o.days++;
+      o.pages += pagesOf(s);
+      if (isDone(s, 'adhkar_pm') || isDone(s, 'adhkar_ev') || isDone(s, 'adhkar_sleep')) o.adh++;
+      if (isDone(s, 'hadith')) o.had++;
+      if (M.ans[s] && M.ans[s].replace(/\s/g, '')) o.ans++;
+      m = meta(s); if (!m) continue;
       a = actsOf(s); d = doneCount(s);
       o.acts += a.length; o.done += d;
       if (a.length && d === a.length) o.full++;
-      o.pages += pagesOf(s);
-      if (M.ans[s] && M.ans[s].replace(/\s/g, '')) o.ans++;
     }
     o.pct = o.acts ? Math.round(o.done / o.acts * 100) : 0;
     var run = 0, s2;
@@ -7327,7 +7656,7 @@ var MQ=(function(){
 
   function weeklyCard() {
     var w = weekStats();
-    return '<div class="sec"><div class="sec-head"><h2>آخر ٧ أيام</h2><span class="meta">' + ar(w.days) + ' أيام في الخطة</span></div>' +
+    return '<div class="sec"><div class="sec-head"><h2>آخر ٧ أيام</h2><span class="meta">' + ar(w.days) + ' أيام</span></div>' +
       '<div class="wcard">' +
       '<div class="wtop"><div class="wpct">' + ar(w.pct) + '<small>%</small></div>' +
       '<div class="wtx"><b>نسبة الالتزام</b><span>' + (w.acts ? ar(w.done) + ' من ' + ar(w.acts) + ' مهمة خلصتها' : 'لسه مفيش مهام متسجلة') + '</span></div></div>' +
@@ -7336,10 +7665,14 @@ var MQ=(function(){
       '<div class="wst"><b>' + ar(w.streak) + '</b><span>أطول سلسلة</span></div>' +
       '<div class="wst"><b>' + ar(w.ans) + '</b><span>سؤال جاوبته</span></div>' +
       '<div class="wst"><b>' + ar(w.pages) + '</b><span>صفحة قرآن</span></div>' +
-      '</div></div></div>';
+      '</div>' +
+      '<button class="btn week-share" data-weekimg="1"><span class="ico">' + I.spark + '</span> اعمل كارت الأسبوع وشاركه</button>' +
+      '</div></div>';
   }
 
   view.addEventListener('click', function (e) {
+    var wb = e.target.closest ? e.target.closest('[data-weekimg]') : null;
+    if (wb) { e.preventDefault(); openWeekCard(); return; }
     var b = e.target.closest ? e.target.closest('[data-juz],[data-juzreset]') : null;
     if (!b) return;
     if (b.hasAttribute('data-juzreset')) { db.juz = {}; MQ.reset(); save(); render(); return; }
@@ -8248,6 +8581,7 @@ var MQ=(function(){
       '<button class="rowlink" data-exams="1"><span class="ico">' + I.cal + '</span><span class="tx"><b>مواعيد امتحاناتك</b><small>' + examsStatus() + '</small></span><span class="go">' + I.back + '</span></button>' +
       '</div></div>';
 
+    h += reminderCardHTML();
     h += '<div class="st-card"><div class="sec-head"><h2>الأذونات</h2><span class="meta">حالة الجهاز</span></div>';
     h += '<div class="st-perm"><b>إذن الإشعارات</b><span class="v ' + st.k + '">' + st.word + '</span>' +
       (st.k === 'on' ? '' : '<button class="st-fix" data-stfix="notif">افتح</button>') + '</div>';
@@ -8259,12 +8593,103 @@ var MQ=(function(){
     return h;
   }
 
+  /* ==================== تذكير التمرين اليومي (إعداد) ==================== */
+  function reminderTimeTxt(t) {
+    var p = (t || '18:30').split(':'), h = +p[0], mi = +p[1], ap = h < 12 ? 'ص' : 'م', hh = h % 12;
+    if (hh === 0) hh = 12;
+    return ar(hh) + ':' + ar(('0' + mi).slice(-2)) + ' ' + ap;
+  }
+  function remParts(t) {
+    var p = (t || '18:30').split(':'), h = +p[0] || 0, mi = +p[1] || 0;
+    var ap = h < 12 ? 'ص' : 'م', hh = h % 12; if (hh === 0) hh = 12;
+    return { hh: hh, mi: mi, ap: ap, h24: h };
+  }
+  function remOpts(from, to, step, cur, pad2) {
+    var out = '';
+    for (var v = from; v <= to; v += step) {
+      var txt = ar(pad2 ? ('0' + v).slice(-2) : String(v));
+      out += '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + txt + '</option>';
+    }
+    return out;
+  }
+  function reminderCardHTML() {
+    var r = db.reminder || { on: false, time: '18:30' };
+    var t = remParts(r.time);
+    var mins = remOpts(0, 55, 5, t.mi, true);
+    if (t.mi % 5) mins += '<option value="' + t.mi + '" selected>' + ar(('0' + t.mi).slice(-2)) + '</option>';
+    return '<div class="st-card" id="p90RemCard"><div class="sec-head"><h2>تذكير التمرين</h2>' +
+      '<span class="meta">' + (r.on ? 'شغال · ' + reminderTimeTxt(r.time) : 'متوقف') + '</span></div>' +
+      '<div class="rem-line"><label class="rem-sw"><input type="checkbox" id="p90RemOn"' + (r.on ? ' checked' : '') +
+      '><span class="rem-track"><span class="rem-knob"></span></span></label>' +
+      '<span class="rem-tx"><b>تذكير يومي</b><small>' +
+      (r.on ? 'هيوصلك كل يوم ' + reminderTimeTxt(r.time) + ' لو لسه ما تمرّنتش' : 'شغّله واختار الوقت اللي يناسبك') +
+      '</small></span></div>' +
+      '<div class="rem-time"><span class="rem-lbl">الوقت</span>' +
+      '<div class="rem-pick' + (r.on ? '' : ' off') + '">' +
+      '<select id="p90RemH" aria-label="الساعة"' + (r.on ? '' : ' disabled') + '>' + remOpts(1, 12, 1, t.hh, false) + '</select>' +
+      '<span class="rem-col">:</span>' +
+      '<select id="p90RemM" aria-label="الدقيقة"' + (r.on ? '' : ' disabled') + '>' + mins + '</select>' +
+      '<span class="rem-ap" role="group" aria-label="صباح أو مساء">' +
+      '<button type="button" data-ap="ص" aria-pressed="' + (t.ap === 'ص') + '"' + (r.on ? '' : ' disabled') + '>ص</button>' +
+      '<button type="button" data-ap="م" aria-pressed="' + (t.ap === 'م') + '"' + (r.on ? '' : ' disabled') + '>م</button>' +
+      '</span></div></div>' +
+      '<div class="st-msg" id="p90RemMsg">التذكير هيتفعّل مع سجل التمرين. الإعداد محفوظ على جهازك.</div></div>';
+  }
+  function remRead() {
+    var h = document.getElementById('p90RemH'), m = document.getElementById('p90RemM');
+    var apBtn = document.querySelector('#p90RemCard .rem-ap [aria-pressed="true"]');
+    var ap = apBtn ? apBtn.getAttribute('data-ap') : 'م';
+    var hh = h ? +h.value : 6, mi = m ? +m.value : 30;
+    var h24 = hh % 12; if (ap === 'م') h24 += 12;
+    return ('0' + h24).slice(-2) + ':' + ('0' + mi).slice(-2);
+  }
+  function remPaint() {
+    var card = document.getElementById('p90RemCard'); if (!card) return;
+    var r = db.reminder || { on: false, time: '18:30' };
+    var meta = card.querySelector('.sec-head .meta');
+    if (meta) meta.textContent = r.on ? 'شغال · ' + reminderTimeTxt(r.time) : 'متوقف';
+    var small = card.querySelector('.rem-tx small');
+    if (small) small.textContent = r.on ? ('هيوصلك كل يوم ' + reminderTimeTxt(r.time) + ' لو لسه ما تمرّنتش') : 'شغّله واختار الوقت اللي يناسبك';
+    var onEl = document.getElementById('p90RemOn'); if (onEl) onEl.checked = !!r.on;
+    var pick = card.querySelector('.rem-pick'); if (pick) pick.classList.toggle('off', !r.on);
+    card.querySelectorAll('.rem-pick select, .rem-ap button').forEach(function (el) { el.disabled = !r.on; });
+  }
+  function remBind() {
+    var card = document.getElementById('p90RemCard'); if (!card) return;
+    var on = document.getElementById('p90RemOn');
+    if (on) on.addEventListener('change', function () {
+      db.reminder.on = !!on.checked; save(); remPaint();
+    });
+    card.querySelectorAll('.rem-pick select').forEach(function (sel) {
+      sel.addEventListener('change', function () { db.reminder.time = remRead(); save(); remPaint(); });
+    });
+    card.querySelectorAll('.rem-ap button').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (btn.disabled) return;
+        card.querySelectorAll('.rem-ap button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === btn)); });
+        db.reminder.time = remRead(); save(); remPaint();
+      });
+    });
+  }
+  /* واجهة للموديول الجديد: due() بترجع true لو التذكير شغال والوقت عدّى النهاردة */
+  window.Plan90Reminder = {
+    get: function () { return { on: !!(db.reminder && db.reminder.on), time: (db.reminder && db.reminder.time) || '18:30' }; },
+    due: function (nowMin) {
+      if (!db.reminder || !db.reminder.on) return false;
+      var p = (db.reminder.time || '18:30').split(':');
+      var t = (+p[0]) * 60 + (+p[1]);
+      var n = (typeof nowMin === 'number') ? nowMin : (new Date().getHours() * 60 + new Date().getMinutes());
+      return n >= t;
+    }
+  };
+
   function themeCardHTML(){
     var dark=document.documentElement.classList.contains('dark');
     return '<div class="st-card" id="p90DarkRow"><div class="p90-theme-label"><b id="p90ThemeTitle">المظهر</b><small>بيغيّر شكل التطبيق كله</small></div>'+
       '<div class="p90-theme-choices" role="group" aria-labelledby="p90ThemeTitle"><button type="button" data-p90-theme="light" aria-pressed="'+(!dark)+'">فاتح</button><button type="button" data-p90-theme="dark" aria-pressed="'+dark+'">غامق</button></div></div>';
   }
   function stBind(){
+    remBind();
     var row=document.getElementById('p90DarkRow');if(!row)return;
     row.addEventListener('click',function(e){
       var btn=e.target.closest('[data-p90-theme]');if(!btn)return;
@@ -8362,7 +8787,13 @@ var MQ=(function(){
 
 })();
 </script>
-<script>if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.getRegistration().then(function (reg) { if (reg) { reg.update().catch(function () {}); return; } navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {}); }).catch(function () {}); }); }</script>
+<script>if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).then(function (reg) {
+      try { reg.update().catch(function () { }); } catch (e) { }
+    }).catch(function () { });
+  });
+}</script>
 <style id="p90-light">
 /* ===== P90 Light Identity — style override only. No markup, no text, no JS changes. ===== */
 :root{
@@ -9186,5 +9617,90 @@ html.dark .pg-avatar .pgAvCheek{fill:#FF9C86;opacity:.28}
   else tick();
 })();
 </script>
+<style id="p90-week-style">
+.week-share{width:100%;margin-top:12px;display:flex;align-items:center;justify-content:center;gap:8px}
+.week-share .ico svg{width:17px;height:17px}
+dialog.wc-dlg{border:0;padding:0;margin:0;width:100%;max-width:100%;height:100%;max-height:100%;background:rgba(6,26,21,.62)}
+dialog.wc-dlg[open]{display:flex;align-items:flex-end;justify-content:center}
+dialog.wc-dlg::backdrop{background:rgba(6,26,21,.62)}
+.wc-sheet{width:100%;max-width:430px;max-height:90vh;overflow:auto;background:var(--paper);color:var(--ink);border-radius:22px 22px 0 0;padding:12px 14px 18px;box-shadow:0 -12px 40px rgba(0,0,0,.28)}
+html.dark .wc-sheet{background:#0C1A16}
+.wc-head{display:flex;align-items:center;justify-content:space-between;padding:2px 4px 8px;font-size:14px;color:var(--ink)}
+.wc-x{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:18px;line-height:1}
+.wc-img{display:flex;justify-content:center}
+.wc-canvas{width:100%;max-width:300px;height:auto;border-radius:16px;border:1px solid var(--line)}
+.wc-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.wc-acts .btn{width:100%;font-size:13px;padding:11px 8px}
+.wc-note{text-align:center;font-size:11px;color:var(--muted);padding-top:10px}
+</style>
+<style id="p90-streak-style">
+.stk{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-bottom:10px}
+.stk-i{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:rgba(6,214,160,.14);color:#0A8F6C}
+.stk-i svg{width:24px;height:24px}
+.stk-t{display:flex;flex-direction:column;gap:2px}
+.stk-t b{font-size:26px;font-weight:600;color:var(--ink);line-height:1.1}
+.stk-t span{font-size:11.5px;color:var(--muted)}
+.stk-b{margin-inline-start:auto;text-align:center;border-inline-start:1px solid var(--line);padding-inline-start:14px}
+.stk-b b{display:block;font-size:19px;font-weight:600;color:var(--ink)}
+.stk-b span{font-size:10.5px;color:var(--muted)}
+.bdg-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.bdg:last-child:nth-child(odd){grid-column:1 / -1}
+.bdg{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 8px;border-radius:16px;border:1px dashed var(--line);background:transparent;text-align:center}
+.bdg.on{border-style:solid;border-color:rgba(6,214,160,.5);background:rgba(6,214,160,.08)}
+.bdg-i{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--line);color:var(--muted)}
+.bdg.on .bdg-i{background:rgba(6,214,160,.2);color:#0A8F6C}
+.bdg-i svg{width:16px;height:16px}
+.bdg b{font-size:12px;font-weight:600;color:var(--ink)}
+.bdg small{font-size:10.5px;color:var(--muted)}
+html.dark .bdg.on{background:rgba(6,214,160,.12)}
+</style>
+<style id="p90-offline-css">
+body.is-offline .mqWardFoot{padding-bottom:calc(var(--offh,96px) + 8px)}
+.rrev{margin:0 18px 12px;padding:13px 14px;border-radius:16px;background:rgba(6,214,160,.07);
+  border:1px solid rgba(6,214,160,.28)}
+.rrev .rt{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700;color:var(--ink)}
+.rrev .rt svg{width:16px;height:16px;color:#0A8F6C;flex:0 0 auto}
+.rrev .rx{font-size:11.5px;line-height:1.8;color:var(--muted);margin-top:4px}
+.revlist{margin-top:9px;display:flex;flex-direction:column;gap:5px}
+.revrow{display:flex;align-items:center;gap:8px;font-size:11.5px;padding:6px 9px;border-radius:10px;
+  background:rgba(255,255,255,.5);border:1px solid var(--line)}
+.revrow.on{border-color:rgba(6,214,160,.5);background:rgba(6,214,160,.1)}
+.revrow .revd{flex:0 0 auto;color:var(--ink);font-weight:600;min-width:56px}
+.revrow .revl{flex:1 1 auto;min-width:0;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.revrow .revk{flex:0 0 auto;color:#0A8F6C;font-weight:600}
+html.dark .rrev{background:rgba(6,214,160,.09);border-color:rgba(6,214,160,.3)}
+html.dark .revrow{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.1)}
+html.dark .revrow.on{background:rgba(6,214,160,.12)}
+/* تذكير التمرين */
+.rem-line{display:flex;align-items:center;gap:11px;padding:4px 2px 2px}
+.rem-sw{position:relative;flex:0 0 auto;display:block;cursor:pointer}
+.rem-sw input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.rem-track{display:block;width:46px;height:27px;border-radius:999px;background:rgba(12,65,55,.16);
+  transition:background .18s;position:relative}
+.rem-knob{position:absolute;top:3px;inset-inline-start:3px;width:21px;height:21px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .18s}
+.rem-sw input:checked + .rem-track{background:#06D6A0}
+.rem-sw input:checked + .rem-track .rem-knob{transform:translateX(-19px)}
+html[dir="ltr"] .rem-sw input:checked + .rem-track .rem-knob{transform:translateX(19px)}
+.rem-tx{flex:1 1 auto;min-width:0;display:block}
+.rem-tx b{display:block;font-size:13px;font-weight:600;color:var(--ink)}
+.rem-tx small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.7}
+.rem-time{display:flex;align-items:center;gap:10px;margin-top:11px}
+.rem-lbl{font-size:12px;color:var(--muted);flex:0 0 auto}
+.rem-pick{flex:1 1 auto;display:flex;align-items:center;gap:6px}
+.rem-pick.off{opacity:.45}
+.rem-pick select{flex:1 1 auto;min-width:0;font:inherit;font-size:14px;font-weight:600;color:var(--ink);
+  padding:8px 6px;border-radius:11px;border:1px solid var(--line);background:transparent;
+  text-align:center;text-align-last:center;appearance:none;-webkit-appearance:none;cursor:pointer}
+.rem-pick select:disabled{cursor:default}
+.rem-col{font-size:14px;font-weight:600;color:var(--muted);flex:0 0 auto}
+.rem-ap{flex:0 0 auto;display:flex;border:1px solid var(--line);border-radius:11px;overflow:hidden}
+.rem-ap button{font:inherit;font-size:12.5px;font-weight:600;padding:8px 11px;border:0;background:transparent;
+  color:var(--muted);cursor:pointer}
+.rem-ap button[aria-pressed="true"]{background:rgba(6,214,160,.16);color:#0A8F6C}
+.rem-ap button:disabled{cursor:default}
+html.dark .rem-ap button[aria-pressed="true"]{background:rgba(6,214,160,.2);color:#5FE7C0}
+html.dark .rem-track{background:rgba(255,255,255,.16)}
+</style>
 </body>
 </html>

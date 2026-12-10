@@ -8,7 +8,7 @@
    ========================================================================== */
 'use strict';
 
-var VERSION = 'plan90-v5-2026-12-10e';
+var VERSION = 'plan90-v5-2026-12-10f';
 var CORE = [
   './',
   './index.html',
@@ -17,7 +17,9 @@ var CORE = [
   './audio/dhikr.m4a',
   './audio/challenge.m4a',
   './audio/reminder.m4a',
-  './audio/achievement.m4a'
+  './audio/achievement.m4a',
+  './quran/tanzil-uthmani.txt',
+  './quran/AmiriQuran.ttf'
 ];
 /* فصول السيرة: بتتحمّل عند الطلب، وبتتخزّن هنا في الخلفية عشان القراءة أوفلاين تفضل شغالة */
 var SIRA = [];
