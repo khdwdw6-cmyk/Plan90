@@ -9656,6 +9656,16 @@ html.dark .bdg.on{background:rgba(6,214,160,.12)}
 </style>
 <style id="p90-offline-css">
 body.is-offline .mqWardFoot{padding-bottom:calc(var(--offh,96px) + 8px)}
+/* الشريط في الوضع الفاتح: خلفية معتمة ونص غامق — النص الكريمي فوق خلفية بيضاء كان غير مقروء */
+.offbar{background:linear-gradient(180deg,#FFF6E4 0%,#FFFDF8 100%)!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.offbar .ob-tx{color:#4A3F24}
+.offbar .ob-tx b{color:#2F2814}
+.offbar .ob-btn{color:#7A5A17;border-color:rgba(196,150,64,.55);background:rgba(255,255,255,.7)}
+html.dark .offbar{background:#101F1B!important;background-image:none!important}
+html.dark .offbar .ob-tx{color:#EAF3EF}
+html.dark .offbar .ob-tx b{color:#F7EEDC}
+html.dark .offbar .ob-btn{color:#F3C786;border-color:rgba(232,176,92,.55);background:rgba(232,176,92,.08)}
 .rrev{margin:0 18px 12px;padding:13px 14px;border-radius:16px;background:rgba(6,214,160,.07);
   border:1px solid rgba(6,214,160,.28)}
 .rrev .rt{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700;color:var(--ink)}
