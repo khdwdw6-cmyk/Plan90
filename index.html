@@ -4957,7 +4957,7 @@ var MQ=(function(){
       '<button type="button" class="mqIcon" data-mq="search" aria-label="بحث في المصحف" title="بحث">'+mi('search')+'</button><button type="button" class="mqIcon" data-mq="tools" aria-label="أدوات المصحف" title="أدوات المصحف">'+mi('settings')+'</button></header>'+
     '<small class="mqWard" id="mqWard" hidden></small>'+
     '<div class="mqPage" id="mqPage" aria-label="نص صفحة المصحف"><p class="mqEmpty">بيفتح المصحف…</p></div>'+
-    '<div class="mqFocusFoot"><div class="mqFocusMinor"><span id="mqTrack">المنشاوي · مرتّل</span><div class="mqFocusActions"><button type="button" class="mqIcon" data-mq="prev" aria-label="الصفحة السابقة">'+mi('prev')+'</button><button type="button" class="mqIcon" data-mq="next" aria-label="الصفحة التالية">'+mi('next')+'</button><button type="button" class="mqIcon mqTj" data-mq="tj" aria-pressed="true" aria-label="ألوان التجويد" title="ألوان التجويد">تجويد</button><button type="button" class="mqIcon" data-mq="tafsir" aria-label="التفسير" title="التفسير" disabled>'+mi('book')+'</button><button type="button" data-mq="read" id="mqRead" aria-pressed="false" disabled>قرأت الصفحة</button></div></div>'+
+    '<div class="mqFocusFoot"><div class="mqFocusMinor"><span id="mqTrack">المنشاوي · مرتّل</span><div class="mqFocusActions"><button type="button" class="mqIcon" data-mq="prev" aria-label="الصفحة السابقة">'+mi('prev')+'</button><button type="button" class="mqIcon" data-mq="next" aria-label="الصفحة التالية">'+mi('next')+'</button><button type="button" class="mqIcon" data-mq="tafsir" aria-label="التفسير" title="التفسير" disabled>'+mi('book')+'</button><button type="button" data-mq="read" id="mqRead" aria-pressed="false" disabled>قرأت الصفحة</button></div></div>'+
       '<button type="button" data-mq="toggle" id="mqToggle" aria-label="تشغيل التلاوة" disabled><span id="mqGlyph" aria-hidden="true">▶</span></button></div>'+
     '<div class="mqStatus" id="mqStatus" aria-live="polite"></div>'+
     '<div class="mqOverlay" id="mqOverlay" hidden><div class="mqSheet" role="dialog" aria-modal="true" aria-labelledby="mqSheetTitle"><div class="mqSheetHead"><strong id="mqSheetTitle"></strong><button data-mq="close" aria-label="إغلاق">✕</button></div><div id="mqBody"></div></div></div></section>';}
@@ -5028,6 +5028,10 @@ var MQ=(function(){
     if(over>1)inner.style.marginTop=Math.max(0,Math.floor(extra/2)-over)+'px';
     host.scrollTop=0;host.classList.add('mqFitted');
   }
+  /* تلوين التجويد متوقف دلوقتي بطلب صاحب المشروع — النص بيتعرض بلون واحد.
+     البيانات (TJDATA) والأنماط (style#p90-tajweed) والدالة setTj سايبين زي ما هم،
+     فالرجوع = TJ_COLOR=true وترجيع زرار «تجويد». */
+  var TJ_COLOR=false;
   var tjOn=true;
   try{tjOn=localStorage.getItem('plan90.tajweed')!=='0';}catch(e){}
   var TJN={ham_wasl:'ham_wasl',slnt:'slnt',laam_shamsiyah:'laam_shamsiyah',madda_normal:'madda_normal',
@@ -5053,7 +5057,7 @@ var MQ=(function(){
     tjCache[i]=out;return out;
   }
   function tjHtml(t,i){
-    if(!tjOn)return esc(t);
+    if(!TJ_COLOR||!tjOn)return esc(t);
     var segs=tjSegs(i);
     if(!segs||!segs.length)return esc(t);
     var out='',p=0,k,g;
