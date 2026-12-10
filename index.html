@@ -4742,32 +4742,41 @@ var Sync = (function () {
 
   function orderBucket(s) { var m = meta(s); return m ? m.phase + '|' + m.type : ''; }
   function orderFor(s) {
-    var k = orderBucket(s), o = db.order && db.order[k];
-    return (o && o.length) ? o : null;
+    if (db.order && Object.prototype.hasOwnProperty.call(db.order, s)) {
+      var mine = db.order[s];
+      return (mine && mine.length) ? mine : null;      // [] معناها: الطالب رجّع الأصلي لليوم ده
+    }
+    // مفيش ترتيب لليوم ده: نورّث ترتيب أقرب يوم سابق من نفس نوع اليوم
+    var bk = orderBucket(s), best = null, bestD = '', k;
+    if (db.order) {
+      for (k in db.order) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) continue;
+        if (k >= s) continue;
+        if (!db.order[k] || !db.order[k].length) continue;
+        if (orderBucket(k) !== bk) continue;
+        if (k > bestD) { bestD = k; best = db.order[k]; }
+      }
+    }
+    return best;
   }
   function setOrder(s, toks) {
     if (!db.order) db.order = {};
-    db.order[orderBucket(s)] = toks;
+    db.order[s] = toks;
     save();
   }
-  function clearOrder(s) { if (db.order) delete db.order[orderBucket(s)]; save(); }
+  function clearOrder(s) { if (!db.order) db.order = {}; db.order[s] = []; save(); }
 
   // بصمة لكل مهمة (المفتاح + رقم التكرار) ورقم المقطع بين الأوقات الثابتة
   function markOrder(list) {
-    var i, j, r, b, n, runs = [], cur = [], seen = {}, g = 0;
+    var i, n, seen = {}, g = 0;
     for (i = 0; i < list.length; i++) {
       list[i]._t = ''; list[i]._g = 0;
-      if (movableB(list[i])) cur.push(list[i]);
-      else if (cur.length) { runs.push(cur); cur = []; }
-    }
-    if (cur.length) runs.push(cur);
-    for (r = 0; r < runs.length; r++) {
-      if (runs[r].length < 2) continue;      // مقطع فيه مهمة واحدة = مفيش حاجة تتبدل
-      g++;
-      for (j = 0; j < runs[r].length; j++) {
-        b = runs[r][j];
-        n = seen[b.k] || 0; seen[b.k] = n + 1;
-        b._t = b.k + '#' + n; b._g = g;
+      if (movableB(list[i])) {
+        n = seen[list[i].k] || 0; seen[list[i].k] = n + 1;
+        list[i]._t = list[i].k + '#' + n;
+        list[i]._g = g;                      // رقم المقطع (للعرض بس)
+      } else {
+        g++;                                 // كل موعد ثابت بيقفل المقطع
       }
     }
     return list;
@@ -4783,29 +4792,33 @@ var Sync = (function () {
     markOrder(list);
     var ord = orderFor(s);
     if (!ord) return list;
-    var out = list.slice(), runs = [], cur = [], i, r, o, p, q;
+    var i, p, o, out = [], fixed = [], pool = [], used = [];
+    for (i = 0; i < list.length; i++) {
+      if (list[i]._t) pool.push(list[i]); else fixed.push(list[i]);
+    }
+    // ترتيب المهام زي ما الطالب سحبهم (والباقي بترتيبه الأصلي)
+    for (o = 0; o < ord.length; o++) {
+      for (p = 0; p < pool.length; p++) {
+        if (!used[p] && pool[p]._t === ord[o]) { used[p] = true; out.push(pool[p]); break; }
+      }
+    }
+    for (p = 0; p < pool.length; p++) if (!used[p]) out.push(pool[p]);
+
+    // المواعيد الأصلية للمهام بتفضل هي نفسها (نفس عدد المهام ونفس الأماكن)،
+    // وكل مهمة بتاخد أقرب موعد فاضي بترتيبها الجديد — فوق بعضها مستحيل،
+    // والمواعيد الثابتة (الصلاوات والنوم) مبتتحركش.
+    var slots = [];
+    for (i = 0; i < pool.length; i++) slots.push(pool[i].s);
+    slots.sort(function (a, b) { return a - b; });
+    var prev = -1;
     for (i = 0; i < out.length; i++) {
-      if (out[i]._t) cur.push(i);
-      else if (cur.length) { runs.push(cur); cur = []; }
+      var b = out[i], d = b.e - b.s, st = (i < slots.length ? slots[i] : prev);
+      if (prev > st) st = prev;
+      b.s = st; b.e = st + d; prev = b.e;
     }
-    if (cur.length) runs.push(cur);
-    for (r = 0; r < runs.length; r++) {
-      var idxs = runs[r], pool = [], used = [], pick = [];
-      for (i = 0; i < idxs.length; i++) { pool.push(out[idxs[i]]); used.push(false); }
-      for (o = 0; o < ord.length; o++) {
-        for (p = 0; p < pool.length; p++) {
-          if (!used[p] && pool[p]._t === ord[o]) { used[p] = true; pick.push(pool[p]); break; }
-        }
-      }
-      for (p = 0; p < pool.length; p++) if (!used[p]) pick.push(pool[p]);
-      var t = pool[0].s;
-      for (q = 0; q < pick.length; q++) {
-        var bb = pick[q], d = bb.e - bb.s;
-        bb.s = t; bb.e = t + d; t += d;
-        out[idxs[q]] = bb;
-      }
-    }
-    return out;
+    var all = fixed.concat(out);
+    all.sort(function (a, b) { return (a.s - b.s) || ((a.e || 0) - (b.e || 0)); });
+    return all;
   }
 
   function ordToast(msg) {
@@ -5546,7 +5559,7 @@ var Sync = (function () {
     document.body.appendChild(line);
     row.classList.add('orddrag');
     document.body.classList.add('ordmode');
-    DRAG = { row: row, list: list, seg: row.dataset.seg, y0: y, dy: 0, line: line, before: null, at: -1, moved: false };
+    DRAG = { row: row, list: list, y0: y, dy: 0, line: line, before: null, at: -1, moved: false };
     return true;
   }
 
@@ -5602,9 +5615,9 @@ var Sync = (function () {
     for (i = 0; i < d.list.children.length; i++) {
       var el = d.list.children[i];
       if (el === d.row) continue;
-      if (el.dataset && el.dataset.seg === d.seg) sibs.push(el);
+      if (el.dataset && el.dataset.tok) sibs.push(el);
     }
-    /* الإزاحة محصورة جوه مقطع المهام بتاعه: مش بيتعدّى الصلاوات والمواعيد الثابتة */
+    /* الإزاحة حرة في كل اليوم: أي مهمة تتحرك لأي مكان، فوق أو تحت الصلاوات */
     var dy = y - d.y0;
     if (sibs.length) {
       var lo = sibs[0].getBoundingClientRect().top - curTop;
@@ -5648,7 +5661,7 @@ var Sync = (function () {
     for (i = 0; i < d.list.children.length; i++) {
       var el = d.list.children[i];
       if (el === d.row) continue;
-      if (el.dataset && el.dataset.seg === d.seg) sibs.push(el);
+      if (el.dataset && el.dataset.tok) sibs.push(el);
     }
     if (d.before) d.list.insertBefore(d.row, d.before);
     else if (sibs.length) d.list.insertBefore(d.row, sibs[sibs.length - 1].nextSibling);
@@ -7654,325 +7667,5 @@ body::before,body::after{display:none!important}
 .mtoggle[aria-pressed="true"]{background:#0B7A5F!important}
 .mtoggle[aria-pressed="true"]::after{background:#fff!important}
 </style>
-<style id="p90-dark">
-/* dark surfaces */
-html.dark /* ---------- خلفية الموقع: صورة + طبقة تظليل تحمي قراية النص ---------- */ body::before{background:#101F1B!important;background-image:none!important}
-html.dark /* خلفية لكل قسم حسب اللي معروض في الصفحة */ body:has(#view .prayers)::before{background:#101F1B!important;background-image:none!important}
-html.dark body:has(#view .zktabs button[data-zk="morning"][aria-selected="true"])::before{background:#101F1B!important;background-image:none!important}
-html.dark body:has(#view .zktabs button[data-zk="evening"][aria-selected="true"])::before{background:#101F1B!important;background-image:none!important}
-html.dark body:has(#view .zktabs button[data-zk="sleep"][aria-selected="true"])::before{background:#101F1B!important;background-image:none!important}
-html.dark body:has(#view .mulk)::before{background:#101F1B!important;background-image:none!important}
-html.dark /* على الديسكتوب: طبقة تظليل زيادة برّه وبوّح الصورة، والنص بيبقى على الكروت الزجاجية */ body::after{background:#101F1B!important;background-image:none!important}
-html.dark #shell{background:#101F1B!important;background-image:none!important}
-html.dark .chip{background:#101F1B!important;background-image:none!important}
-html.dark /* ---------- prayers ---------- */ .prayers{background:#101F1B!important;background-image:none!important}
-html.dark .rule{background:#101F1B!important;background-image:none!important}
-html.dark .task:active{background:#101F1B!important;background-image:none!important}
-html.dark .task .dur{background:#101F1B!important;background-image:none!important}
-html.dark /* ---------- quran card ---------- */ .qcard{background:#101F1B!important;background-image:none!important}
-html.dark .qbar{background:#101F1B!important;background-image:none!important}
-html.dark .stepper button{background:#101F1B!important;background-image:none!important}
-html.dark /* ---------- nav ---------- */ .tabbar{background:#101F1B!important;background-image:none!important}
-html.dark .field input{background:#101F1B!important;background-image:none!important}
-html.dark .field input:focus{background:#101F1B!important;background-image:none!important}
-html.dark .btn.ghost{background:#101F1B!important;background-image:none!important}
-html.dark /* ---------- footer note ---------- */ .note{background:#101F1B!important;background-image:none!important}
-html.dark .months button{background:#101F1B!important;background-image:none!important}
-html.dark .dot{background:#101F1B!important;background-image:none!important}
-html.dark .chips button{background:#101F1B!important;background-image:none!important}
-html.dark .links a{background:#101F1B!important;background-image:none!important}
-html.dark .install{background:#101F1B!important;background-image:none!important}
-html.dark .zktabs button{background:#101F1B!important;background-image:none!important}
-html.dark .zkprog .bar{background:#101F1B!important;background-image:none!important}
-html.dark .zk.done{background:#101F1B!important;background-image:none!important}
-html.dark .zk.done .cnt{background:#101F1B!important;background-image:none!important}
-html.dark .ayah{background:#101F1B!important;background-image:none!important}
-html.dark .mfield textarea{background:#101F1B!important;background-image:none!important}
-html.dark .mfield textarea:focus{background:#101F1B!important;background-image:none!important}
-html.dark .mchips button{background:#101F1B!important;background-image:none!important}
-html.dark .msettings input[type=time]{background:#101F1B!important;background-image:none!important}
-html.dark .mtoggle{background:#101F1B!important;background-image:none!important}
-html.dark .slotnote{background:#101F1B!important;background-image:none!important}
-html.dark .slotlist{background:#101F1B!important;background-image:none!important}
-html.dark .slotrow .sx{background:#101F1B!important;background-image:none!important}
-html.dark .field select{background:#101F1B!important;background-image:none!important}
-html.dark .kbar{background:#101F1B!important;background-image:none!important}
-html.dark .kbtn.ghost2{background:#101F1B!important;background-image:none!important}
-html.dark .jc{background:#101F1B!important;background-image:none!important}
-html.dark .wst{background:#101F1B!important;background-image:none!important}
-html.dark .stog{background:#101F1B!important;background-image:none!important}
-html.dark .fd-comp textarea{background:#101F1B!important;background-image:none!important}
-html.dark .fd-cmin textarea{background:#101F1B!important;background-image:none!important}
-html.dark .fd-comp textarea:focus{background:#101F1B!important;background-image:none!important}
-html.dark .fd-cmin textarea:focus{background:#101F1B!important;background-image:none!important}
-html.dark .fd-prev button{background:#101F1B!important;background-image:none!important}
-html.dark .fd-post.official{background:#101F1B!important;background-image:none!important}
-html.dark .fd-react button{background:#101F1B!important;background-image:none!important}
-html.dark .fd-c .bd{background:#101F1B!important;background-image:none!important}
-html.dark .fd-sk{background:#101F1B!important;background-image:none!important}
-html.dark .fd-unlock input{background:#101F1B!important;background-image:none!important}
-html.dark .fd-tabs button{background:#101F1B!important;background-image:none!important}
-html.dark .qz-days button{background:#101F1B!important;background-image:none!important}
-html.dark .qz-opt{background:#101F1B!important;background-image:none!important}
-html.dark .qz-exp{background:#101F1B!important;background-image:none!important}
-html.dark .qz-bar{background:#101F1B!important;background-image:none!important}
-html.dark .qz-ta{background:#101F1B!important;background-image:none!important}
-html.dark .qz-ta:focus{background:#101F1B!important;background-image:none!important}
-html.dark .qz-ansbox{background:#101F1B!important;background-image:none!important}
-html.dark .qz-ansbox.model{background:#101F1B!important;background-image:none!important}
-html.dark .srow:active{background:#101F1B!important;background-image:none!important}
-html.dark .sira-tags span{background:#101F1B!important;background-image:none!important}
-html.dark .sira-lesson{background:#101F1B!important;background-image:none!important}
-html.dark .stg{background:#101F1B!important;background-image:none!important}
-html.dark /* ==================== طبقة الأذان ==================== */ #adhanOv{background:#101F1B!important;background-image:none!important}
-html.dark .adh-card{background:#101F1B!important;background-image:none!important}
-html.dark .adh-x{background:#101F1B!important;background-image:none!important}
-html.dark .adh-x:active{background:#101F1B!important;background-image:none!important}
-html.dark .adh-btns .b.sec{background:#101F1B!important;background-image:none!important}
-html.dark /* كارت «الأذان» في شاشة النهاردة */ .adh-unlock{background:#101F1B!important;background-image:none!important}
-html.dark .adh-pill{background:#101F1B!important;background-image:none!important}
-html.dark .adh-pill:active{background:#101F1B!important;background-image:none!important}
-html.dark /* كارت «الإشعارات وتذكير الأذكار» في شاشة النهاردة */ .ntf-card{background:#101F1B!important;background-image:none!important}
-html.dark .ntf-word{background:#101F1B!important;background-image:none!important}
-html.dark .ntf-btn.sec{background:#101F1B!important;background-image:none!important}
-html.dark /* ==================== شريط الأوفلاين ==================== */ .offbar{background:#101F1B!important;background-image:none!important}
-html.dark .hd-search{background:#101F1B!important;background-image:none!important}
-html.dark .hd-x{background:#101F1B!important;background-image:none!important}
-html.dark .hd-more{background:#101F1B!important;background-image:none!important}
-html.dark .hd-goto{background:#101F1B!important;background-image:none!important}
-html.dark .ordhint .gi{background:#101F1B!important;background-image:none!important}
-html.dark .ordreset:active{background:#101F1B!important;background-image:none!important}
-html.dark .task .grip:active{background:#101F1B!important;background-image:none!important}
-html.dark body{background:#101F1B!important;background-image:none!important}
-html.dark /* one surface per screen: white + hairline{background:#101F1B!important;background-image:none!important}
-html.dark no gradient{background:#101F1B!important;background-image:none!important}
-html.dark no glass */ .prayers{background:#101F1B!important;background-image:none!important}
-html.dark .qcard{background:#101F1B!important;background-image:none!important}
-html.dark .card{background:#101F1B!important;background-image:none!important}
-html.dark .stat{background:#101F1B!important;background-image:none!important}
-html.dark .wcard{background:#101F1B!important;background-image:none!important}
-html.dark .kcard{background:#101F1B!important;background-image:none!important}
-html.dark .scard{background:#101F1B!important;background-image:none!important}
-html.dark .list{background:#101F1B!important;background-image:none!important}
-html.dark .mlist{background:#101F1B!important;background-image:none!important}
-html.dark .msettings{background:#101F1B!important;background-image:none!important}
-html.dark .mcard{background:#101F1B!important;background-image:none!important}
-html.dark .zk{background:#101F1B!important;background-image:none!important}
-html.dark .fd-comp{background:#101F1B!important;background-image:none!important}
-html.dark .fd-post{background:#101F1B!important;background-image:none!important}
-html.dark .fd-note{background:#101F1B!important;background-image:none!important}
-html.dark .qz-board{background:#101F1B!important;background-image:none!important}
-html.dark .qz-hero{background:#101F1B!important;background-image:none!important}
-html.dark .qz-card{background:#101F1B!important;background-image:none!important}
-html.dark .note{background:#101F1B!important;background-image:none!important}
-html.dark /* pills */ .chip{background:#101F1B!important;background-image:none!important}
-html.dark .ordreset{background:#101F1B!important;background-image:none!important}
-html.dark .months button[aria-selected="true"]{background:#101F1B!important;background-image:none!important}
-html.dark .zktabs button[aria-selected="true"]{background:#101F1B!important;background-image:none!important}
-html.dark .jc.on{background:#101F1B!important;background-image:none!important}
-html.dark /* primary actions: solid deep green{background:#101F1B!important;background-image:none!important}
-html.dark mint stays an accent */ .btn{background:#101F1B!important;background-image:none!important}
-html.dark .ntf-btn{background:#101F1B!important;background-image:none!important}
-html.dark .kbtn{background:#101F1B!important;background-image:none!important}
-html.dark /* highlight cards stay white; mint is only an accent */ .ntf-card{background:#101F1B!important;background-image:none!important}
-html.dark .mtoggle::after{background:#101F1B!important;background-image:none!important}
-html.dark /* progress bars: solid mint{background:#101F1B!important;background-image:none!important}
-html.dark no gradient */ .qbar i{background:#101F1B!important;background-image:none!important}
-html.dark .zkprog .bar i{background:#101F1B!important;background-image:none!important}
-html.dark .kbar i{background:#101F1B!important;background-image:none!important}
-html.dark .qz-bar i{background:#101F1B!important;background-image:none!important}
-html.dark .qbar>i{background:#101F1B!important;background-image:none!important}
-html.dark /* inputs */ .field input{background:#101F1B!important;background-image:none!important}
-/* dark text */
-html.dark .chip.gold{color:#EAF6F2!important}
-html.dark .prayers .p i{color:#EAF6F2!important}
-html.dark .prayers .p.next i{color:#EAF6F2!important}
-html.dark .chips button[aria-selected="true"]{color:#EAF6F2!important}
-html.dark .admin-badge{color:#EAF6F2!important}
-html.dark .zk .tx{color:#EAF6F2!important}
-html.dark .zk .cnt{color:#EAF6F2!important}
-html.dark .mulk .ay{color:#EAF6F2!important}
-html.dark .mulk .ay .vn{color:#EAF6F2!important}
-html.dark .mflag.ok{color:#EAF6F2!important}
-html.dark .mflag.now{color:#EAF6F2!important}
-html.dark .ayah .at{color:#EAF6F2!important}
-html.dark .mchips button[aria-selected="true"]{color:#EAF6F2!important}
-html.dark .stog.on{color:#EAF6F2!important}
-html.dark .wa:hover{color:#EAF6F2!important}
-html.dark .wa:focus-visible{color:#EAF6F2!important}
-html.dark .fd-av{color:#EAF6F2!important}
-html.dark .fd-off{color:#EAF6F2!important}
-html.dark .fd-tag{color:#EAF6F2!important}
-html.dark .fd-react button.on{color:#EAF6F2!important}
-html.dark .fd-tabs button[aria-selected="true"]{color:#EAF6F2!important}
-html.dark .qz-rank{color:#EAF6F2!important}
-html.dark .qz-days button[aria-selected="true"]{color:#EAF6F2!important}
-html.dark .qz-st.ok{color:#EAF6F2!important}
-html.dark .qz-q{color:#EAF6F2!important}
-html.dark .qz-pts{color:#EAF6F2!important}
-html.dark .qz-ansbox.model div{color:#EAF6F2!important}
-html.dark .sira-body{color:#EAF6F2!important}
-html.dark .sira-body>p.lead{color:#EAF6F2!important}
-html.dark .sira-g{color:#EAF6F2!important}
-html.dark .sira-lesson p{color:#EAF6F2!important}
-html.dark .ssrc summary i{color:#EAF6F2!important}
-html.dark .sv{color:#EAF6F2!important}
-html.dark .slvl.warn{color:#EAF6F2!important}
-html.dark .adh-name{color:#EAF6F2!important}
-html.dark .tabbar button[aria-selected="true"]{color:#EAF6F2!important}
-html.dark /* readable body text everywhere */ .ayah .at{color:#EAF6F2!important}
-/* dark muted text */
-html.dark .prayers .p b{color:#93AFA8!important}
-html.dark .install button{color:#93AFA8!important}
-html.dark .sr{color:#93AFA8!important}
-html.dark .note{color:#93AFA8!important}
-html.dark .note *{color:#93AFA8!important}
-/* dark hairlines */
-html.dark #shell{border-color:rgba(230,251,246,.12)!important}
-html.dark .chip{border-color:rgba(230,251,246,.12)!important}
-html.dark /* ---------- prayers ---------- */ .prayers{border-color:rgba(230,251,246,.12)!important}
-html.dark .task{border-color:rgba(230,251,246,.12)!important}
-html.dark .task .box{border-color:rgba(230,251,246,.12)!important}
-html.dark .task .dur{border-color:rgba(230,251,246,.12)!important}
-html.dark /* ---------- quran card ---------- */ .qcard{border-color:rgba(230,251,246,.12)!important}
-html.dark .stepper button{border-color:rgba(230,251,246,.12)!important}
-html.dark /* ---------- nav ---------- */ .tabbar{border-color:rgba(230,251,246,.12)!important}
-html.dark .field input{border-color:rgba(230,251,246,.12)!important}
-html.dark .btn.ghost{border-color:rgba(230,251,246,.12)!important}
-html.dark .months button{border-color:rgba(230,251,246,.12)!important}
-html.dark .dayrow{border-color:rgba(230,251,246,.12)!important}
-html.dark .chips button{border-color:rgba(230,251,246,.12)!important}
-html.dark .skill{border-color:rgba(230,251,246,.12)!important}
-html.dark .links a{border-color:rgba(230,251,246,.12)!important}
-html.dark .rowlink{border-color:rgba(230,251,246,.12)!important}
-html.dark table.adm td{border-color:rgba(230,251,246,.12)!important}
-html.dark .install{border-color:rgba(230,251,246,.12)!important}
-html.dark .zktabs button{border-color:rgba(230,251,246,.12)!important}
-html.dark .zk.done .cnt{border-color:rgba(230,251,246,.12)!important}
-html.dark .mflag{border-color:rgba(230,251,246,.12)!important}
-html.dark .mfield textarea{border-color:rgba(230,251,246,.12)!important}
-html.dark .mrow{border-color:rgba(230,251,246,.12)!important}
-html.dark .mchips button{border-color:rgba(230,251,246,.12)!important}
-html.dark .msettings input[type=time]{border-color:rgba(230,251,246,.12)!important}
-html.dark .mstate{border-color:rgba(230,251,246,.12)!important}
-html.dark .slotlist{border-color:rgba(230,251,246,.12)!important}
-html.dark .slotrow{border-color:rgba(230,251,246,.12)!important}
-html.dark .slotrow .sx{border-color:rgba(230,251,246,.12)!important}
-html.dark .field select{border-color:rgba(230,251,246,.12)!important}
-html.dark .kbtn.ghost2{border-color:rgba(230,251,246,.12)!important}
-html.dark .jc{border-color:rgba(230,251,246,.12)!important}
-html.dark .wst{border-color:rgba(230,251,246,.12)!important}
-html.dark .stog{border-color:rgba(230,251,246,.12)!important}
-html.dark .fd-comp textarea{border-color:rgba(230,251,246,.12)!important}
-html.dark .fd-cmin textarea{border-color:rgba(230,251,246,.12)!important}
-html.dark .fd-prev button{border-color:rgba(230,251,246,.12)!important}
-html.dark .fd-react button{border-color:rgba(230,251,246,.12)!important}
-html.dark .fd-cm{border-color:rgba(230,251,246,.12)!important}
-html.dark .fd-unlock input{border-color:rgba(230,251,246,.12)!important}
-html.dark .fd-tabs button{border-color:rgba(230,251,246,.12)!important}
-html.dark .qz-row{border-color:rgba(230,251,246,.12)!important}
-html.dark .qz-days button{border-color:rgba(230,251,246,.12)!important}
-html.dark .qz-st{border-color:rgba(230,251,246,.12)!important}
-html.dark .qz-opt{border-color:rgba(230,251,246,.12)!important}
-html.dark .qz-opt i{border-color:rgba(230,251,246,.12)!important}
-html.dark .qz-drow{border-color:rgba(230,251,246,.12)!important}
-html.dark .qz-ta{border-color:rgba(230,251,246,.12)!important}
-html.dark .srow{border-color:rgba(230,251,246,.12)!important}
-html.dark .sira-tags span{border-color:rgba(230,251,246,.12)!important}
-html.dark .sitem{border-color:rgba(230,251,246,.12)!important}
-html.dark .stg{border-color:rgba(230,251,246,.12)!important}
-html.dark .adh-card{border-color:rgba(230,251,246,.12)!important}
-html.dark .adh-x{border-color:rgba(230,251,246,.12)!important}
-html.dark .adh-btns .b.sec{border-color:rgba(230,251,246,.12)!important}
-html.dark /* كارت «الأذان» في شاشة النهاردة */ .adh-unlock{border-color:rgba(230,251,246,.12)!important}
-html.dark .adh-pill{border-color:rgba(230,251,246,.12)!important}
-html.dark /* كارت «الإشعارات وتذكير الأذكار» في شاشة النهاردة */ .ntf-card{border-color:rgba(230,251,246,.12)!important}
-html.dark .ntf-word{border-color:rgba(230,251,246,.12)!important}
-html.dark .ntf-btn.sec{border-color:rgba(230,251,246,.12)!important}
-html.dark .ntf-sub{border-color:rgba(230,251,246,.12)!important}
-html.dark .hd-more{border-color:rgba(230,251,246,.12)!important}
-html.dark .hd-goto{border-color:rgba(230,251,246,.12)!important}
-html.dark .hd-exp{border-color:rgba(230,251,246,.12)!important}
-html.dark .ordhint .gi{border-color:rgba(230,251,246,.12)!important}
-/* ===== P90 dark mode — layered on the light identity ===== */
-html.dark{color-scheme:dark;
-  --paper:#0A1512;--card:#101F1B;--deep:#0E1B18;
-  --ink:#EAF6F2;--ink2:#C4DCD5;--muted:#93AFA8;
-  --line:rgba(230,251,246,.12);--gold-soft:rgba(6,214,160,.16);--shadow:none;--glass:none}
-html.dark,html.dark body{background:#0A1512!important;color:#EAF6F2}
-html.dark body::before,html.dark body::after{display:none!important}
-html.dark #shell{background:#0A1512!important;background-image:none!important}
-html.dark .btn,html.dark .ntf-btn,html.dark .kbtn,html.dark .fd-prev button{background:#0B7A5F!important;background-image:none!important;color:#F2FFFB!important}
-html.dark .btn.ghost{background:#101F1B!important;color:#EAF6F2!important;border:1px solid rgba(230,251,246,.16)!important}
-html.dark .tabbar{background:rgba(10,21,18,.97)!important;border-top:1px solid rgba(230,251,246,.12)!important}
-html.dark .tabbar button{color:#8FA9A2!important}
-html.dark .tabbar button[aria-selected="true"]{color:#06D6A0!important}
-html.dark .mtoggle{background:rgba(230,251,246,.20)!important}
-html.dark .mtoggle::after{background:#0A1512!important}
-html.dark .mtoggle[aria-pressed="true"]{background:#0B7A5F!important}
-html.dark .mtoggle[aria-pressed="true"]::after{background:#fff!important}
-html.dark .brand-txt span,html.dark .hero-hijri .m,html.dark .hero-hijri em,
-html.dark .mqlink .go,html.dark .dayrow.today .d{color:#2ED3A6!important}
-html.dark .qbar i,html.dark .zkprog .bar i,html.dark .kbar i,html.dark .qz-bar i{background:#06D6A0!important;background-image:none!important}
-html.dark .ring circle{stroke:rgba(230,251,246,.18)!important}
-html.dark .ring circle:last-child{stroke:#06D6A0!important}
-html.dark .task.marker,html.dark .dayrow.today{background:rgba(6,214,160,.10)!important}
-html.dark .task .box{border-color:rgba(230,251,246,.30)!important}
-html.dark .task[aria-pressed="true"] .box{background:#06D6A0!important;border-color:#06D6A0!important}
-html.dark .task[aria-pressed="true"] .box svg{color:#04231D!important}
-html.dark input,html.dark textarea,html.dark select{background:#0C1A16!important;color:#EAF6F2!important;border-color:rgba(230,251,246,.14)!important}
-html.dark .chip.gold{background:rgba(6,214,160,.16)!important;border-color:rgba(6,214,160,.34)!important;color:#5FE9C0!important}
-html.dark .months button[aria-selected="true"],html.dark .chips button[aria-selected="true"],
-html.dark .zktabs button[aria-selected="true"],html.dark .jc.on{background:rgba(6,214,160,.16)!important;color:#5FE9C0!important;border-color:rgba(6,214,160,.34)!important}
-html.dark .ayah{border-color:rgba(230,251,246,.12)!important}
-html.dark .qbar,html.dark .zkprog .bar,html.dark .kbar,html.dark .qz-bar{background:rgba(230,251,246,.14)!important}
-/* settings cards */
-html.dark .st-card,html.dark .st-link,html.dark .st-gear{background:#101F1B!important;background-image:none!important;border-color:rgba(230,251,246,.14)!important}
-html.dark .st-gear{color:#06D6A0!important}
-html.dark .st-card .sec-head h2,html.dark .st-link span{color:#EAF6F2!important}
-html.dark .st-perm b{color:#EAF6F2!important}
-html.dark .st-msg,html.dark .st-perm .meta{color:#93AFA8!important}
-/* dark-mode switch row (in settings) */
-.p90-dark-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 2px 4px}
-.p90-dark-tx b{display:block;font-size:14px;color:var(--ink)}
-.p90-dark-tx small{display:block;font-size:11.5px;color:var(--muted);margin-top:3px}
-.p90-sw{position:relative;width:46px;height:26px;border-radius:999px;background:rgba(12,65,55,.18);border:0;flex:0 0 46px;transition:background .18s;cursor:pointer;padding:0}
-.p90-sw::after{content:'';position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .18s}
-.p90-sw[aria-pressed="true"]{background:#0B7A5F}
-.p90-sw[aria-pressed="true"]::after{transform:translateX(-20px)}
-html.dark .p90-sw{background:rgba(230,251,246,.22)}
-html.dark .p90-sw[aria-pressed="true"]{background:#0B7A5F}
-
-</style>
-<script id="p90-dark-js">
-/* P90 dark mode: switch in settings + persisted choice */
-(function(){
-  var KEY='plan90.theme', root=document.documentElement;
-  function isDark(){return root.classList.contains('dark');}
-  function apply(on){ if(on) root.classList.add('dark'); else root.classList.remove('dark'); }
-  try{ apply(localStorage.getItem(KEY)==='dark'); }catch(e){}
-  function inject(){
-    var slot=document.getElementById('stSlot');
-    if(!slot||document.getElementById('p90DarkRow')) return;
-    var on=isDark();
-    slot.innerHTML='<div class="st-card" id="p90DarkRow"><div class="p90-dark-row">'+
-      '<div class="p90-dark-tx"><b>الوضع الليلي</b><small>خلفية غامقة في التطبيق كله</small></div>'+
-      '<button class="p90-sw" id="p90DarkSw" type="button" role="switch" aria-pressed="'+on+'" aria-checked="'+on+'" aria-label="الوضع الليلي"></button>'+
-      '</div></div>';
-    var sw=document.getElementById('p90DarkSw');
-    sw.addEventListener('click',function(e){
-      e.preventDefault(); e.stopPropagation();
-      var now=!isDark(); apply(now);
-      try{ localStorage.setItem(KEY, now?'dark':'light'); }catch(e){}
-      sw.setAttribute('aria-pressed',now); sw.setAttribute('aria-checked',now);
-    });
-  }
-  function tick(){ inject(); }
-  try{ new MutationObserver(tick).observe(document.documentElement,{childList:true,subtree:true}); }catch(e){}
-  document.addEventListener('DOMContentLoaded',tick);
-  setInterval(tick,500);
-})();
-
-</script>
 </body>
 </html>
