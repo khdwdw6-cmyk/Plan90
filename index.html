@@ -7609,12 +7609,15 @@ var MQ=(function(){
       if (x.d < today) continue;
       shown++;
       var chips = '';
-      for (var k = 0; k < x.items.length; k++) chips += '<i class="rchip">' + esc(x.items[k].n) + '</i>';
+      for (var k = 0; k < x.items.length; k++) chips += (k ? ' ' : '') + '<i class="rvchip">' + esc(x.items[k].n) + '</i>';
       rows += '<div class="revrow' + (x.d === today ? ' on' : '') + '">' +
         '<span class="revd">' + (x.d === today ? 'النهاردة' : fmtISO(x.d)) + '</span>' +
-        '<span class="revl chips">' + chips + '</span>' +
+        '<span class="revl rvchips">' + chips + '</span>' +
         '<span class="revk">' + (x.d === today ? ar(revMinutes(x)) + ' د' : '') + '</span></div>';
     }
+    var total = 0;
+    for (i = 0; i < plan.length; i++) if (plan[i].d >= today) total++;
+    if (total > shown) rows += '<div class="revrow rvmore"><span class="revl">و' + ar(total - shown) + ' أيام كمان</span></div>';
     if (!shown) rows = '<div class="revrow"><span class="revl">مفيش أيام مراجعة متبقية قبل امتحاناتك.</span></div>';
     return '<div class="rrev"><div class="rt">' + I.cal + ' خطة المراجعة</div>' +
       '<div class="rx">' + (lead ? lead + ' · ' : '') +
@@ -9827,9 +9830,12 @@ html.dark .revrow.on{background:rgba(6,214,160,.12)}
 .rrev .racts{display:flex;gap:8px;margin-top:10px}
 .rrev .racts .btn{margin-top:0;padding:11px;font-size:13px;flex:1}
 .rrev .racts .btn.ghost{flex:0 0 34%}
-.revrow .revl.chips{white-space:normal;overflow:visible;text-overflow:clip;display:flex;flex-wrap:wrap;gap:4px}
-.rchip{font-style:normal;font-size:10.5px;padding:2px 7px;border-radius:8px;white-space:nowrap;
+.revrow .revl.rvchips{display:block;padding:0;white-space:normal;overflow:visible;
+  text-overflow:clip;line-height:1.6}
+.rrev .rvchip{display:inline-block;font-style:normal;font-size:10.5px;line-height:1.6;padding:2px 7px;
+  border-radius:8px;white-space:nowrap;vertical-align:middle;
   background:rgba(6,214,160,.14);color:#0A8F6C;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.revrow.rvmore{background:transparent;border-style:dashed}
 .revmore{display:block;width:100%;margin-top:9px;padding:9px;border-radius:11px;font-family:inherit;
   font-size:11.5px;color:var(--muted);background:rgba(255,255,255,.45);border:1px solid var(--line);cursor:pointer}
 .subrow{display:flex;align-items:center;gap:7px;padding:9px 10px;border-bottom:1px solid rgba(12,65,55,.08)}
@@ -9842,7 +9848,7 @@ html.dark .revrow.on{background:rgba(6,214,160,.12)}
   box-shadow:0 0 0 3px rgba(6,214,160,.14)}
 .subrow .sx{flex:0 0 26px;width:26px;height:26px;border-radius:8px;border:1px solid rgba(12,65,55,.16);
   background:rgba(255,255,255,.06);color:var(--muted);font-size:16px;line-height:1;padding:0}
-html.dark .rchip{background:rgba(6,214,160,.18);color:#7EEBC8}
+html.dark .rvchip{background:rgba(6,214,160,.18);color:#7EEBC8}
 html.dark .revmore{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.1)}
 html.dark .subrow{border-color:rgba(255,255,255,.1)}
 html.dark .subrow .subn,html.dark .subrow .subd{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14);color:#EAF3EF}
