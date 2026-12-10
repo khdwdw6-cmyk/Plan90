@@ -9939,5 +9939,23 @@ html[dir="ltr"] .rem-sw input:checked + .rem-track .rem-knob{transform:translate
 html.dark .rem-ap button[aria-pressed="true"]{background:rgba(6,214,160,.2);color:#5FE7C0}
 html.dark .rem-track{background:rgba(255,255,255,.16)}
 </style>
+<style id="p90-navfix">
+/* ===== شريط التبويبات: 11 تبويب مقروءين على صفين على الموبايل، وارتفاعه محجوز في الصفحة ===== */
+:root{--navh:52px}
+@media(max-width:580px){:root{--navh:78px}}
+@media(max-width:759px){
+  #shell{padding-bottom:calc(var(--navh) + env(safe-area-inset-bottom) + 32px)}
+  .offbar{bottom:calc(var(--navh) + env(safe-area-inset-bottom) + 12px)}
+  #toast{bottom:calc(var(--navh) + env(safe-area-inset-bottom) + 78px)}
+}
+#tabbar.tabbar{grid-template-columns:repeat(11,minmax(0,1fr))!important}
+#tabbar.tabbar>button{grid-column:auto!important;min-width:0}
+@media(max-width:580px){
+  #tabbar.tabbar{grid-template-columns:repeat(6,minmax(0,1fr))!important;padding:5px 4px calc(6px + env(safe-area-inset-bottom));row-gap:3px}
+  #tabbar.tabbar>button{grid-column:auto!important;font-size:9.5px;padding:2px 0;gap:2px}
+  #tabbar.tabbar>button svg{width:17px;height:17px}
+  #tabbar.tabbar>button[aria-selected="true"]::before{top:-2px}
+}
+</style>
 </body>
 </html>
