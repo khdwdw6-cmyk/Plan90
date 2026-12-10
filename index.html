@@ -333,6 +333,13 @@ a{color:inherit}
 table.adm{width:100%;border-collapse:collapse;font-size:13px}
 table.adm th{text-align:right;font-weight:500;color:var(--muted);font-size:11.5px;padding:8px 10px;border-bottom:1px solid var(--line)}
 table.adm td{padding:10px;border-bottom:1px solid rgba(12,65,55,.08);font-variant-numeric:tabular-nums;color:var(--ink)}
+table.adm th.adm-v,table.adm td.adm-v{padding-inline:5px;white-space:nowrap}
+.adm-ver{font-size:11.5px;line-height:1.6}
+.adm-ver.ok{color:#0A8F6C;font-weight:600}
+.adm-ver.old{color:#B4641E;font-weight:600}
+.adm-ver.unk{color:var(--muted)}
+html.dark .adm-ver.ok{color:#7FE7C8}
+html.dark .adm-ver.old{color:#F0B27A}
 
 .install{margin:14px 18px 0;display:flex;align-items:flex-start;gap:10px;padding:12px 13px;border-radius:14px;
   background:linear-gradient(160deg,rgba(6,214,160,.18),rgba(255,255,255,.58));color:#DDF5EE;font-size:12.5px;line-height:1.6;
@@ -4654,6 +4661,11 @@ var Sync = (function () {
       cb(r.status === 'ok' ? r : null);
     }).catch(function () { cb(null); });
   }
+  function adminVersions(pin, cb) {
+    rpc('admin_versions', { p_pin: pin }).then(function (r) {
+      cb(r && r.status === 'ok' ? (r.versions || []) : null);
+    }).catch(function () { cb(null); });
+  }
   function adminReset(pin, id, cb) {
     rpc('admin_reset_device', { p_pin: pin, p_student: id }).then(function (r) {
       cb(r.status === 'ok');
@@ -4674,6 +4686,7 @@ var Sync = (function () {
     pushCheck: pushCheck, pushPages: pushPages, flush: flush,
     adminPinSet: adminPinSet, adminBootstrap: adminBootstrap, adminList: adminList,
     adminDay: adminDay, adminStudent: adminStudent, adminReset: adminReset, adminSetPin: adminSetPin,
+    adminVersions: adminVersions,
     rpc: rpc, cfg: function () { return { url: URL, key: KEY }; },
     lastError: function () { return lastErr; }
   };
@@ -5801,7 +5814,52 @@ var MQ=(function(){
       '<div style="margin-top:16px"><a href="#admin" class="muted" style="font-size:11.5px">لوحة صاحب الخطة</a></div></div>';
   }
 
-  var ADM = { step: 'gate', pin: '', rows: [], today: '', student: null, days: [], openDay: null, blocks: null, err: '', pinSet: null, busy: false };
+  var ADM = { step: 'gate', pin: '', rows: [], vers: null, today: '', student: null, days: [], openDay: null, blocks: null, err: '', pinSet: null, busy: false };
+
+  /* ==================== نسخة التطبيق عند كل طالب ====================
+     الطالب بيبعت نسخته للسيرفر أول ما يفتح (student_version)، واللوحة بتقرأ
+     النسخة الأحدث من version.json المنشور — مش من رقم ثابت في الكود. */
+  var VER_URL = 'https://plan90-files.pv-b84d25dc94.pages.dev/version.json';
+  var LATEST = null;
+  function loadLatest(cb) {
+    if (LATEST) return cb && cb();
+    try {
+      fetch(VER_URL, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+        var n = j ? parseInt(j.versionCode, 10) : NaN;
+        if (!isNaN(n)) LATEST = { code: n, name: String(j.versionName || '') };
+      }).catch(function () {}).then(function () { cb && cb(); });
+    } catch (e) { cb && cb(); }
+  }
+  function verCell(id) {
+    var v = ADM.vers ? ADM.vers[id] : null;
+    if (!v) return '<span class="adm-ver unk">مش معروف</span>';
+    if (v.kind === 'web') return '<span class="adm-ver unk">متصفح</span>';
+    if (v.code == null) return '<span class="adm-ver old">قديم</span>';
+    var nm = v.name ? esc(v.name) : ar(v.code);
+    if (LATEST && v.code < LATEST.code) return '<span class="adm-ver old">' + nm + ' \u26a0</span>';
+    if (LATEST) return '<span class="adm-ver ok">' + nm + ' \u2713</span>';
+    return '<span class="adm-ver">' + nm + '</span>';
+  }
+  function verLine(rows) {
+    var ok = 0, old = 0, unk = 0, web = 0;
+    rows.forEach(function (s) {
+      var v = ADM.vers ? ADM.vers[s.id] : null;
+      if (!v) { unk++; return; }
+      if (v.kind === 'web') { web++; return; }
+      if (v.code == null) { old++; return; }
+      if (!LATEST) { unk++; return; }
+      if (v.code < LATEST.code) old++; else ok++;
+    });
+    var parts = [];
+    if (LATEST) {
+      parts.push(ar(ok) + ' على ' + esc(LATEST.name || ar(LATEST.code)));
+      if (old) parts.push(ar(old) + ' متأخر');
+    } else if (old) parts.push(ar(old) + ' قديم');
+    if (unk) parts.push(ar(unk) + ' مش معروف');
+    if (web) parts.push(ar(web) + ' متصفح');
+    if (!parts.length) return '';
+    return '<div class="note" style="margin:0 0 10px">' + I.info + '<div>النسخ: ' + parts.join(' \u00b7 ') + '</div></div>';
+  }
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
@@ -5862,13 +5920,15 @@ var MQ=(function(){
     if (!rows.length) {
       h += '<div class="note" style="margin:0 0 14px">' + I.info + '<div>مفيش طالب سجل لسه. ابعت اللينك للطلبة، وأول ما يسجلوا هيظهروا هنا.</div></div>';
     } else {
-      h += '<div class="list" style="padding:0 4px"><table class="adm"><thead><tr><th>الاسم</th><th>النهاردة</th><th>آخر ظهور</th></tr></thead><tbody>' +
+      h += verLine(rows);
+      h += '<div class="list" style="padding:0 4px"><table class="adm"><thead><tr><th>الاسم</th><th>النهاردة</th><th class="adm-v">النسخة</th><th>آخر ظهور</th></tr></thead><tbody>' +
         rows.map(function (s) {
           var pct = s.total_today ? Math.round(s.done_today / s.total_today * 100) : 0;
           return '<tr class="adm-row" data-id="' + s.id + '" style="cursor:pointer">' +
             '<td><b style="font-weight:500">' + esc(s.name) + '</b><br><small class="muted" style="font-size:11px">' + esc(s.phone || s.email) + '</small>' +
               (s.has_pass ? '' : ' <small style="font-size:10.5px;color:#0A8F6C">· مفيش باسورد</small>') + '</td>' +
             '<td>' + ar(s.done_today) + '/' + ar(s.total_today) + ' <small class="muted">' + ar(pct) + '٪</small></td>' +
+            '<td class="adm-v">' + verCell(s.id) + '</td>' +
             '<td class="muted">' + relTime(s.last_active) + '</td></tr>';
         }).join('') + '</tbody></table></div>';
     }
@@ -5922,7 +5982,18 @@ var MQ=(function(){
       ADM.today = res.today;
       ADM.step = 'list';
       ADM.err = '';
+      ADM.vers = null;
       render();
+      loadLatest(function () {
+        if (ADM.step === 'list') render();
+        Sync.adminVersions(ADM.pin, function (list) {
+          if (!list) return;
+          var m = {};
+          list.forEach(function (v) { if (v && v.id) m[v.id] = v; });
+          ADM.vers = m;
+          if (ADM.step === 'list') render();
+        });
+      });
     });
   }
 
@@ -9012,5 +9083,77 @@ html.dark .pg-avatar .pgAvMouthOpen{fill:#06201A}
 html.dark .pg-avatar .pgAvCheek{fill:#FF9C86;opacity:.28}
 @media (prefers-reduced-motion:reduce){.pg-avatar *{animation:none!important;transition:none!important}}
 </style>
+<script id="p90-ver-js">
+/* ============================================================================
+   نسخة التطبيق: بتبعت نفسها للسيرفر أول ما التطبيق يفتح (student_version)،
+   ولوحة الأدمن بتقراها من جدول students. اللي لسه مفتحش بعد التحديث مبيبقاش
+   عنده صف — اللوحة بتوريه «مش معروف»، مش صفر.
+   ========================================================================== */
+(function () {
+  var KEY = 'plan90.v1';
+  function cfg() {
+    return {
+      url: String(window.SUPABASE_URL || '').replace(/\/+$/, ''),
+      key: String(window.SUPABASE_ANON_KEY || '').trim()
+    };
+  }
+  function isWV() {
+    var ua = navigator.userAgent || '';
+    if (/;\s*wv\)/.test(ua)) return true;
+    if (/Android/i.test(ua) && /Version\/[\d.]+/.test(ua) && /Chrome\/[\d.]+/.test(ua) && /Mobile Safari/.test(ua)) return true;
+    return false;
+  }
+  /* جوه الـAPK: الجسر بيقول رقم النسخة واسمها. في المتصفح: متصفح. */
+  function info() {
+    var A = window.Android;
+    if (A && typeof A.state === 'function') {
+      var st = null;
+      try { st = A.state(); } catch (e) {}
+      if (typeof st === 'string') { try { st = JSON.parse(st); } catch (e) { st = null; } }
+      var code = null, name = null;
+      if (st && typeof st === 'object') {
+        var c = parseInt(st.versionCode, 10);
+        if (!isNaN(c)) code = c;
+        if (st.versionName) name = String(st.versionName).slice(0, 20);
+      }
+      return { kind: 'apk', code: code, name: name };
+    }
+    return { kind: isWV() ? 'apk' : 'web', code: null, name: null };
+  }
+  function token() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return null;
+      var db = JSON.parse(raw);
+      return (db && db.token) || null;
+    } catch (e) { return null; }
+  }
+  var sent = null, tries = 0;
+  function send() {
+    var c = cfg();
+    if (!c.url || !c.key) return;
+    var t = token();
+    if (!t) return;
+    var i = info();
+    var sig = i.kind + '|' + i.code + '|' + i.name;
+    if (sent === sig) return;
+    fetch(c.url + '/rest/v1/rpc/student_version', {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'apikey': c.key, 'Authorization': 'Bearer ' + c.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_token: t, p_code: i.code, p_name: i.name, p_kind: i.kind })
+    }).then(function (r) { if (r.ok) sent = sig; }).catch(function () {});
+  }
+  function tick() {
+    send();
+    if (sent || ++tries > 60) { clearInterval(iv); return; }
+  }
+  var iv = setInterval(tick, 30000);
+  window.addEventListener('online', send);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) send(); });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tick);
+  else tick();
+})();
+</script>
 </body>
 </html>
