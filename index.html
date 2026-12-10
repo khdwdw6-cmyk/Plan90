@@ -455,7 +455,7 @@ table.adm td{padding:10px;border-bottom:1px solid rgba(12,65,55,.08);font-varian
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2306D6A0' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   background-repeat:no-repeat;background-position:left 12px center;background-size:16px;
   -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
-.field input[type=time]{font-size:15px;padding:13px 10px;color-scheme:dark}
+.field input[type=time],.field input[type=date]{font-size:15px;padding:13px 10px;color-scheme:dark}
 .rowlink{background:none;border:0;font:inherit;color:inherit;cursor:pointer}
 .task.marker.fixed{background:rgba(6,214,160,.08)}
 .task.marker.fixed .pray{color:#0A8F6C}
@@ -1071,7 +1071,7 @@ body.ordmode{-webkit-user-select:none;user-select:none;overflow-x:hidden}
     AU.addEventListener('ended', function () { playing = false; closeCard(); });
     return AU;
   }
-  function appMuted() { var d = readJSON('plan90.v1', {}); return !!d.sfxMuted; }
+  function appMuted() { var d = readJSON('plan90.v1', {}); return d.sfxMuted === true && d.sfxSet === true; }
   function stopAudio() {
     try { var a = audio(); a.pause(); a.currentTime = 0; } catch (e) {}
     playing = false;
@@ -4254,6 +4254,30 @@ window.DATA={"start":"2026-12-10","prayer":[[314,713,880,1018,1102],[315,714,880
     var dow = new Date(dateISO + 'T12:00:00').getDay(); // 0=Sun .. 5=Fri 6=Sat
     var phase = meta.phase, type = meta.type, blocks = [], t, i;
 
+    // يوم امتحان: قالب واحد في أي مرحلة، لأن المستخدم هو اللي بيحدد مواعيده
+    if (type === 'exam') {
+      t = T(6, 0);
+      blocks.push(B('wake', 'الصحيان', t, null));
+      blocks.push(B('adhkar_pm', 'أذكار الصباح', t, 15)); t += 15;
+      blocks.push(B('quran10', 'قرآن ١٠ صفحات', t, 25)); t += 25;
+      blocks.push(B('revision', 'مراجعة للامتحان', t, T(9, 0) - t)); t = T(9, 0);
+      blocks.push(B('exam', 'الامتحان', t, 240)); t += 240;
+      blocks.push(B('lunch', 'غدا وراحة', t, 60)); t += 60;
+      blocks.push(B('exercise', 'تمرين', t, p.asr - t)); t = p.asr;
+      blocks.push(B('asr', 'العصر', t, 10, false)); t += 10;
+      blocks.push(B('adhkar_ev', 'أذكار المساء', t, 10)); t += 10;
+      blocks.push(B('rest1', 'راحة', t, T(16, 0) - t)); t = T(16, 0);
+      blocks.push(B('study1', 'مذاكرة', t, p.maghrib - t)); t = p.maghrib;
+      blocks.push(B('maghrib', meta.fasting ? 'المغرب (الإفطار)' : 'المغرب', t, 10, false)); t += 10;
+      blocks.push(B('study2', 'مذاكرة', t, p.isha - t)); t = p.isha;
+      blocks.push(B('isha', 'العشاء', t, 10, false)); t += 10;
+      blocks.push(B('study3', 'مذاكرة', t, T(21, 0) - t)); t = T(21, 0);
+      blocks.push(B('rest2', 'راحة', t, T(22, 50) - t));
+      blocks.push(B('adhkar_sleep', 'أذكار النوم', T(22, 50), 10));
+      blocks.push(B('sleep', 'النوم', T(23, 0), null, false));
+      return finish(blocks);
+    }
+
     if (phase === 'rajab') {
       if (type === 'school') {
         t = T(6, 0);
@@ -4292,27 +4316,7 @@ window.DATA={"start":"2026-12-10","prayer":[[314,713,880,1018,1102],[315,714,880
         blocks = blocks.concat(evening(p, type === 'school' ? T(23, 0) : T(24, 0), { studyBeforeMaghrib: 1, restToIsha: 1, studyTo9: 1, asrPause: 0 }));
       }
     } else if (phase === 'shaban') {
-      if (type === 'exam') {
-        t = T(6, 0);
-        blocks.push(B('wake', 'الصحيان', t, null));
-        blocks.push(B('adhkar_pm', 'أذكار الصباح', t, 15)); t += 15;
-        blocks.push(B('quran10', 'قرآن ١٠ صفحات', t, 25)); t += 25;
-        blocks.push(B('revision', 'مراجعة للامتحان', t, T(9, 0) - t)); t = T(9, 0);
-        blocks.push(B('exam', 'الامتحان', t, 240)); t += 240;
-        blocks.push(B('lunch', 'غدا وراحة', t, 60)); t += 60;
-        blocks.push(B('exercise', 'تمرين', t, p.asr - t)); t = p.asr;
-        blocks.push(B('asr', 'العصر', t, 10, false)); t += 10;
-        blocks.push(B('adhkar_ev', 'أذكار المساء', t, 10)); t += 10;
-        blocks.push(B('rest1', 'راحة', t, T(16, 0) - t)); t = T(16, 0);
-        blocks.push(B('study1', 'مذاكرة', t, p.maghrib - t)); t = p.maghrib;
-        blocks.push(B('maghrib', meta.fasting ? 'المغرب (الإفطار)' : 'المغرب', t, 10, false)); t += 10;
-        blocks.push(B('study2', 'مذاكرة', t, p.isha - t)); t = p.isha;
-        blocks.push(B('isha', 'العشاء', t, 10, false)); t += 10;
-        blocks.push(B('study3', 'مذاكرة', t, T(21, 0) - t)); t = T(21, 0);
-        blocks.push(B('rest2', 'راحة', t, T(22, 50) - t));
-        blocks.push(B('adhkar_sleep', 'أذكار النوم', T(22, 50), 10));
-        blocks.push(B('sleep', 'النوم', T(23, 0), null, false));
-      } else { // free
+      { // free
         t = T(10, 0);
         blocks.push(B('wake', 'الصحيان', t, null));
         blocks.push(B('adhkar_pm', 'أذكار الصباح', t, 15)); t += 15;
@@ -4652,6 +4656,24 @@ var Sync = (function () {
   function addDays(s, n) { var d = parseISO(s); d.setDate(d.getDate() + n); return iso(d); }
   function idxOf(s) { return Math.round((parseISO(s) - parseISO(D.start)) / 86400000); }
 
+  /* ==================== مواعيد امتحانات المستخدم ====================
+     المستخدم بيحدد أول وآخر يوم امتحان، والجدول بيتبني عليها.
+     الافتراضي (٩–١٥ يناير) بيفضل شغال لحد ما يحدد، عشان اللي مسجل
+     قبل كده ما يتغيرش جدوله فجأة. لو قال «مفيش امتحانات» مفيش أيام امتحان. */
+  var EXAM_DEFAULT = { from: '2027-01-09', to: '2027-01-15' };
+  var EX_ERR = '';
+  function examsUser() {
+    var e = db && db.exams;
+    return (e && e.from && e.to && e.from <= e.to) ? e : null;
+  }
+  function examsWindow() {
+    var u = examsUser(); if (u) return u;
+    if (db && db.examsAsked === true) return null;   // قال مفيش امتحانات
+    return EXAM_DEFAULT;                             // لسه محددش — السلوك القديم
+  }
+  function inExams(s) { var e = examsWindow(); return !!e && s >= e.from && s <= e.to; }
+  function fmtISO(s) { var d = parseISO(s); return ar(d.getDate()) + ' ' + MONTHS[d.getMonth()]; }
+
   function meta(s) {
     var i = idxOf(s), ph = null, k;
     for (k = 0; k < PHASES.length; k++) if (s >= PHASES[k].from && s <= PHASES[k].to) ph = PHASES[k];
@@ -4659,8 +4681,9 @@ var Sync = (function () {
     var dow = parseISO(s).getDay(), type = 'school';
     if (s === EID_DATE) return { phase: 'eid', phaseName: 'شوال', type: 'eid', typeLabel: 'عيد الفطر', hijriDay: 1, idx: i, fasting: false, dow: dow };
     if (ph.id === 'rajab') type = dow === 5 ? 'friday' : dow === 6 ? 'saturday' : 'school';
-    if (ph.id === 'shaban') type = s <= '2027-01-15' ? 'exam' : 'free';
+    if (ph.id === 'shaban') type = 'free';
     if (ph.id === 'ramadan') type = dow === 5 ? 'friday' : dow === 6 ? 'saturday' : 'school';
+    if (inExams(s)) type = 'exam';
     var hd = i - idxOf(ph.from) + 1;
     var fasting = ph.id === 'ramadan' || (ph.id === 'shaban' && (dow === 1 || dow === 4 || hd === 13 || hd === 14 || hd === 15));
     var TYPES = { school: 'يوم مدرسة', friday: 'يوم من غير مدرسة', saturday: 'يوم من غير مدرسة', exam: 'يوم امتحان', free: 'يوم من غير مدرسة' };
@@ -4690,12 +4713,19 @@ var Sync = (function () {
 
   var KEY = 'plan90.v1';
   var db = { student: null, ticks: {}, pages: {} };
-  try { var raw = localStorage.getItem(KEY); if (raw) db = JSON.parse(raw); } catch (e) {}
+  var _hadDb = false;
+  try { var raw = localStorage.getItem(KEY); if (raw) { db = JSON.parse(raw); _hadDb = true; } } catch (e) {}
   if (!db.ticks) db.ticks = {};
   if (!db.pages) db.pages = {};
   if (!db.holidays) db.holidays = {};
   if (!db.order) db.order = {};
   if (!db.token) db.token = null;
+  if (!db.exams || !db.exams.from || !db.exams.to || db.exams.from > db.exams.to) db.exams = null;
+  if (typeof db.examsAsked !== 'boolean') db.examsAsked = false;
+  /* الأصوات: مكتومة افتراضيًا. sfxSet = المستخدم اختار بنفسه (وقتها بس بيتأثر صوت الأذان). */
+  var _hadMute = (typeof db.sfxMuted === 'boolean') ? db.sfxMuted : null;
+  if (_hadMute === null) db.sfxMuted = true;
+  if (typeof db.sfxSet !== 'boolean') db.sfxSet = (_hadMute === true);
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
   function isHoliday(s) { return !!(db.holidays && db.holidays[s]); }
   function setHoliday(s, on) {
@@ -4908,6 +4938,7 @@ var Sync = (function () {
     if (legacy && legacy.forced) { tabbar.style.display = 'none'; topbar.innerHTML = ''; view.innerHTML = loginView(); bindLogin(); return; }
     if (!db.student || window.__p90gate) { tabbar.style.display = 'none'; topbar.innerHTML = ''; view.innerHTML = loginView(); bindLogin(); return; }
     if (!S.slots && !db.slotsAsked) S.slots = 'onboard';
+    if (S.slots === 'exams') { tabbar.style.display = 'none'; topbar.innerHTML = ''; view.innerHTML = examsView(); bindExams(); return; }
     if (S.slots) { tabbar.style.display = 'none'; topbar.innerHTML = ''; view.innerHTML = slotsView(S.slots); bindSlots(); return; }
     tabbar.style.display = ''; topbar.style.display = '';
     topbar.innerHTML = topbarHTML();
@@ -5072,6 +5103,7 @@ var Sync = (function () {
 
     h += '<div style="padding:0 18px 12px"><button class="btn ghost" data-holiday="' + s + '" aria-pressed="' + (isHoliday(s) ? 'true' : 'false') + '" style="width:100%">' + (isHoliday(s) ? 'شيل الإجازة من اليوم ده' : 'علّم اليوم إجازة') + '</button></div>';
     h += ramadanBanner();
+    h += examsBanner();
     h += '<div class="prayers">' + [['الفجر', p.fajr], ['الظهر', p.dhuhr], ['العصر', p.asr], ['المغرب', p.maghrib], ['العشاء', p.isha]].map(function (x) {
       return '<div class="p' + (x[1] === nextT ? ' next' : '') + '"><b>' + x[0] + '</b><i>' + fmt(x[1]) + '</i></div>';
     }).join('') + '</div>';
@@ -5183,6 +5215,7 @@ var Sync = (function () {
       weeklyCard() + khatmaCard() + soundCard() +
       '<div class="sec"><div class="sec-head"><h2>مواعيدك</h2></div><div class="list">' +
       '<button class="rowlink" data-slots="1"><span class="ico">' + I.cal + '</span><span class="tx"><b>المواعيد الثابتة</b><small>' + slotsCount(db.slots) + '</small></span><span class="go">' + I.back + '</span></button>' +
+      '<button class="rowlink" data-exams="1"><span class="ico">' + I.cal + '</span><span class="tx"><b>مواعيد امتحاناتك</b><small>' + examsStatus() + '</small></span><span class="go">' + I.back + '</span></button>' +
       '</div></div>' +
       '<div class="sec"><div class="sec-head"><h2>مصادر</h2></div><div class="list">' +
       '<a class="rowlink" href="' + appLink(PKG_EX, EXERCISE_APP) + '" target="_blank" rel="noopener"><span class="ico">' + I.dumbbell + '</span><span class="tx"><b>تطبيق التمرين</b><small>تمرين من غير أدوات</small></span><span class="go">' + I.out + '</span></a>' +
@@ -6324,7 +6357,7 @@ var Sync = (function () {
   var SL_ERR = '';
 
   function toMin(hm) { var a = String(hm || '').split(':'); return (+a[0] || 0) * 60 + (+a[1] || 0); }
-  function slotsFrom() { return PHASES[1].from; }      // بداية الامتحانات
+  function slotsFrom() { var e = examsWindow(); return e ? e.from : PHASES[2].from; }   // بداية امتحانات المستخدم
   function ramadanFrom() { return PHASES[2].from; }
 
   function slotsFor(s) {
@@ -6427,7 +6460,7 @@ var Sync = (function () {
         : 'أي درس أو كورس أو موعد أسبوعي ثابت. الخطة هتتبني حواليه، ومش هتحط أي حاجة فوقه. الخطوة دي اختيارية.') + '</p>' +
       '<div class="slotnote">' + I.info + '<span>' + (ram
         ? 'المواعيد دي بتشتغل من ' + ar(1) + ' رمضان.'
-        : 'المواعيد بتشتغل لحد بداية الامتحانات (' + ar(9) + ' يناير).') + '</span></div>' +
+        : 'المواعيد بتشتغل لحد بداية امتحاناتك' + (examsUser() ? ' (' + fmtISO(examsUser().from) + ').' : '.')) + '</span></div>' +
       (list.length ? '<div class="slotlist">' + list.map(function (x, i) {
         return '<div class="slotrow"><span class="sd">' + WD[+x.dow] + '</span>' +
           '<span class="st">' + fmt(toMin(x.from)) + ' – ' + fmt(toMin(x.to)) + '</span>' +
@@ -6481,10 +6514,70 @@ var Sync = (function () {
     var done = document.getElementById('slDone');
     if (done) done.addEventListener('click', function () {
       if (ram) db.ramadanAsked = true; else db.slotsAsked = true;
-      save(); S.slots = null; render(); window.scrollTo(0, 0);
+      save();
+      S.slots = (!ram && mode === 'onboard') ? 'exams' : null;
+      render(); window.scrollTo(0, 0);
     });
     var later = document.getElementById('slLater');
     if (later) later.addEventListener('click', function () { db.ramadanAsked = true; save(); S.slots = null; render(); });
+  }
+
+  function examsStatus() {
+    var u = examsUser();
+    if (u) return 'من ' + fmtISO(u.from) + ' لـ ' + fmtISO(u.to);
+    return db.examsAsked ? 'مفيش امتحانات محددة' : 'مواعيد افتراضية — حدد مواعيدك';
+  }
+
+  function examsBanner() {
+    if (db.examsAsked) return '';
+    return '<div class="rbanner"><div class="rt">' + I.cal + ' مواعيد امتحاناتك</div>' +
+      '<div class="rx">دي مواعيد افتراضية (' + fmtISO(EXAM_DEFAULT.from) + ' → ' + fmtISO(EXAM_DEFAULT.to) + ') — حدد مواعيدك والجدول هيتظبط عليها.</div>' +
+      '<div class="racts"><button class="btn" data-exam-now="1">حدد مواعيدك</button>' +
+      '<button class="btn ghost" data-exam-later="1">بعدين</button></div></div>';
+  }
+
+  function examsView() {
+    var u = examsUser(), e = examsWindow();
+    return '<div class="login slotscreen">' +
+      '<div class="mark">' + MARK + '</div>' +
+      '<h1>حدد مواعيد امتحاناتك</h1>' +
+      '<p class="lead">اكتب أول يوم وآخر يوم امتحانات. الجدول هيتظبط عليها: أيام الامتحانات بتبقى مراجعة وامتحان بدل يوم المدرسة، والمواعيد الثابتة بتقف عند أول يوم امتحان.</p>' +
+      '<div class="slotnote">' + I.info + '<span>' + (u
+        ? 'المحفوظ عندك: ' + fmtISO(u.from) + ' → ' + fmtISO(u.to) + '.'
+        : (e ? 'لسه محددتش — الافتراضي دلوقتي ' + fmtISO(e.from) + ' → ' + fmtISO(e.to) + '، وبيتغيّر أول ما تحفظ.' : 'مفيش موسم امتحانات محدد دلوقتي.')) + '</span></div>' +
+      '<div class="row2">' +
+      '<div class="field"><label>أول يوم امتحان</label><input type="date" id="exFrom" value="' + (u ? u.from : '') + '" min="' + D.start + '" max="' + PHASES[2].to + '"></div>' +
+      '<div class="field"><label>آخر يوم امتحان</label><input type="date" id="exTo" value="' + (u ? u.to : '') + '" min="' + D.start + '" max="' + PHASES[2].to + '"></div>' +
+      '</div>' +
+      '<button class="btn ghost" id="exQuick" style="margin-top:2px">استخدم الافتراضي: ' + fmtISO(EXAM_DEFAULT.from) + ' → ' + fmtISO(EXAM_DEFAULT.to) + '</button>' +
+      '<div class="err" id="exErr">' + EX_ERR + '</div>' +
+      '<button class="btn" id="exSave">حفظ وكمّل</button>' +
+      '<div class="switch"><button id="exNone">مفيش امتحانات — كمّل</button></div>' +
+      '</div>';
+  }
+
+  function bindExams() {
+    function commit(w) {
+      db.exams = w; db.examsAsked = true; EX_ERR = '';
+      save(); S.slots = null; render(); window.scrollTo(0, 0);
+    }
+    var q = document.getElementById('exQuick');
+    if (q) q.addEventListener('click', function () {
+      document.getElementById('exFrom').value = EXAM_DEFAULT.from;
+      document.getElementById('exTo').value = EXAM_DEFAULT.to;
+      EX_ERR = ''; document.getElementById('exErr').textContent = '';
+    });
+    var sv = document.getElementById('exSave');
+    if (sv) sv.addEventListener('click', function () {
+      var f = document.getElementById('exFrom').value, t = document.getElementById('exTo').value;
+      if (!f && !t) return commit(null);
+      if (!f || !t) { EX_ERR = 'اكتب التاريخين، أو سيبهم فاضيين.'; render(); return; }
+      if (t < f) { EX_ERR = 'آخر يوم امتحان قبل أوله.'; render(); return; }
+      if (f < D.start || t > PHASES[2].to) { EX_ERR = 'التواريخ لازم تكون جوه مدة الخطة.'; render(); return; }
+      commit({ from: f, to: t });
+    });
+    var none = document.getElementById('exNone');
+    if (none) none.addEventListener('click', function () { commit(null); });
   }
 
   function ramadanBanner() {
@@ -6497,8 +6590,10 @@ var Sync = (function () {
 
   /* مفاتيح شاشة المواعيد من أي مكان في الموقع */
   view.addEventListener('click', function (e) {
-    var t = e.target.closest ? e.target.closest('[data-ram-slots],[data-ram-later],[data-slots]') : null;
+    var t = e.target.closest ? e.target.closest('[data-ram-slots],[data-ram-later],[data-slots],[data-exams],[data-exam-now],[data-exam-later]') : null;
     if (!t) return;
+    if (t.hasAttribute('data-exams') || t.hasAttribute('data-exam-now')) { S.slots = 'exams'; save(); render(); window.scrollTo(0, 0); return; }
+    if (t.hasAttribute('data-exam-later')) { db.examsAsked = true; save(); render(); return; }
     if (t.hasAttribute('data-ram-slots')) {
       if (!db.ramadanSlots.length) db.ramadanSlots = (db.slots || []).slice();
       S.slots = 'ramadan'; save(); render(); window.scrollTo(0, 0); return;
@@ -6621,7 +6716,7 @@ var Sync = (function () {
   }
 
   function setSfxMuted(v) {
-    db.sfxMuted = !!v;
+    db.sfxMuted = !!v; db.sfxSet = true;
     save();
     if (!db.sfxMuted) sfx('dhikr');
     render();
@@ -6640,20 +6735,6 @@ var Sync = (function () {
     if (!b) return;
     setSfxMuted(b.getAttribute('data-sfx') === '1');
   });
-
-  // أول لمسة بعد ما الموقع يفتح: توقيع NOOR — أو نغمة التذكير لو جاي من إشعار
-  (function () {
-    try {
-      if (!db.student || db.sfxMuted) return;
-      var fromNotif = false;
-      try { fromNotif = /[?&]tab=/.test(location.search) || location.hash.indexOf('#m=') === 0; } catch (e) {}
-      var once = function () {
-        document.removeEventListener('pointerdown', once, true);
-        sfx(fromNotif ? 'reminder' : 'signature');
-      };
-      document.addEventListener('pointerdown', once, true);
-    } catch (e) {}
-  })();
 
   /* ==================== المجتمع (الفيد) ==================== */
   I.people = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.5-3.2 2.8-5 5.5-5s5 1.8 5.5 5"/><circle cx="17" cy="9.5" r="2.5"/><path d="M16.5 14.2c2.4-.2 4 1.3 4.5 4"/></svg>';
@@ -7484,6 +7565,10 @@ var Sync = (function () {
     h += '<div class="sec" style="padding-top:6px"><div class="sec-head"><h2>الإعدادات</h2>' +
       '<span class="admin-badge">الجهاز</span></div>';
     h += '<div id="stSlot"></div></div>';
+
+    h += '<div class="sec"><div class="sec-head"><h2>مواعيدك</h2></div><div class="list">' +
+      '<button class="rowlink" data-exams="1"><span class="ico">' + I.cal + '</span><span class="tx"><b>مواعيد امتحاناتك</b><small>' + examsStatus() + '</small></span><span class="go">' + I.back + '</span></button>' +
+      '</div></div>';
 
     h += '<div class="st-card"><div class="sec-head"><h2>الأذونات</h2><span class="meta">حالة الجهاز</span></div>';
     h += '<div class="st-perm"><b>إذن الإشعارات</b><span class="v ' + st.k + '">' + st.word + '</span>' +
