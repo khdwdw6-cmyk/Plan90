@@ -8,18 +8,27 @@
    ========================================================================== */
 'use strict';
 
-var VERSION = 'plan90-v4-2026-12-09e';
+var VERSION = 'plan90-v5-2026-12-10a';
 var CORE = [
   './',
   './index.html',
-  './adhan.m4a'
+  './adhan.m4a',
+  './audio/signature.m4a',
+  './audio/dhikr.m4a',
+  './audio/challenge.m4a',
+  './audio/reminder.m4a',
+  './audio/achievement.m4a'
 ];
+/* فصول السيرة: بتتحمّل عند الطلب، وبتتخزّن هنا في الخلفية عشان القراءة أوفلاين تفضل شغالة */
+var SIRA = [];
+for (var si = 1; si <= 90; si++) SIRA.push('./data/sira/' + si + '.json');
+var PRE = CORE.concat(SIRA);
 
 /* تسجيل التثبيت: كل ملف لوحده، ولو واحد فشل الباقي بيكمّل */
 self.addEventListener('install', function (e) {
   e.waitUntil((function () {
     return caches.open(VERSION).then(function (c) {
-      return Promise.all(CORE.map(function (u) {
+      return Promise.all(PRE.map(function (u) {
         return c.add(new Request(u, { cache: 'reload' })).catch(function () { /* مش موجود؟ عادي */ });
       }));
     }).then(function () { return self.skipWaiting(); });
