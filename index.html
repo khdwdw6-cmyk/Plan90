@@ -7410,7 +7410,8 @@ var Sync = (function () {
       if (!r) return;
       if (btn) btn.disabled = false;
       if (r && r.status === 'ok') {
-        say('اتبعت لـ' + ar(r.sent || 0) + ' جهاز' + (r.failed ? (' · فشل ' + ar(r.failed)) : '') + '.');
+        var ntsTot = (r.sent || 0) + ((r.fcm && r.fcm.sent) || 0);
+        say('اتبعت لـ' + ar(ntsTot) + ' جهاز' + (r.failed ? (' · فشل ' + ar(r.failed)) : '') + '.');
         if (db.token) {
           Sync.rpc('feed_post', {
             p_token: db.token, p_name: (db.student && db.student.name) || 'الأدمن',
