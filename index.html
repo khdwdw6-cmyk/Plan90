@@ -5675,7 +5675,7 @@ var Sync = (function () {
     Array.prototype.forEach.call(view.querySelectorAll('[data-month]'), function (b) {
       b.addEventListener('click', function () { S.month = +b.dataset.month; render(); });
     });
-    Array.prototype.forEach.call(view.querySelectorAll('[data-day]'), function (b) {
+    Array.prototype.forEach.call(view.querySelectorAll('button[data-day]'), function (b) {
       b.addEventListener('click', function () { S.dayView = b.dataset.day; S.tab = 'today'; render(); window.scrollTo(0, 0); });
     });
     Array.prototype.forEach.call(view.querySelectorAll('[data-holiday]'), function (b) {
@@ -5836,7 +5836,7 @@ var Sync = (function () {
      وبنكتب فيه، عشان تاب «التحفيز» والكارت يفضلوا متفقين.
      ========================================================================== */
   var RKEY = 'plan90.remind.v1';
-  var RM = { pm: false, ev: false, sleep: false, qd: true, hd: true, fired: {} };
+  var RM = { pm: false, ev: false, sleep: false, qd: true, hd: true, qz: true, fired: {} };
   try {
     var rraw = JSON.parse(localStorage.getItem(RKEY) || 'null');
     if (rraw && typeof rraw === 'object') {
@@ -5849,7 +5849,7 @@ var Sync = (function () {
   function rsave() { try { localStorage.setItem(RKEY, JSON.stringify(RM)); } catch (e) {} }
 
   var NTF_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 10-12 0c0 5-2 6.5-2 6.5h16S18 13 18 8"/><path d="M10.3 20a2 2 0 003.4 0"/></svg>';
-  var ZK_REM = [['pm', 'أذكار الصباح', 'adhkar_pm'], ['ev', 'أذكار المساء', 'adhkar_ev'], ['sleep', 'أذكار النوم', 'adhkar_sleep'], ['qd', 'سؤال اليوم', 'question_daily'], ['hd', 'حديث اليوم', 'hadith_daily', 1230]];
+  var ZK_REM = [['pm', 'أذكار الصباح', 'adhkar_pm'], ['ev', 'أذكار المساء', 'adhkar_ev'], ['sleep', 'أذكار النوم', 'adhkar_sleep'], ['qd', 'سؤال اليوم', 'question_daily'], ['hd', 'حديث اليوم', 'hadith_daily', 1230], ['qz', 'أسئلة اليوم', 'quiz_daily', 5]];
 
   function inApp() {
     if (window.Android && typeof window.Android === 'object') return true;
@@ -6008,7 +6008,9 @@ var Sync = (function () {
       if (RM.fired[fkk]) continue;
       if (now >= zf[3] && now <= zf[3] + 45) {
         RM.fired[fkk] = 1; dirty = true;
-        ntfShow(zf[1], 'وقت ' + zf[1] + ' — افتح تاب الأحاديث في الخطة.');
+        ntfShow(zf[1], 'وقت ' + zf[1] + (zf[0] === 'qz'
+          ? ' — افتح تاب المجتمع ← أسئلة اليوم في الخطة.'
+          : ' — افتح تاب الأحاديث في الخطة.'));
       }
     }
     var qk = s + '|q';
@@ -7293,10 +7295,17 @@ var Sync = (function () {
     }
     render();
   }
+  function openQuiz() {
+    S.admin = false; S.dayView = null; S.adhDay = null; S.tab = 'feed';
+    FD.sub = 'quiz'; QZ.screen = 'day'; QZ.err = '';
+    render(); window.scrollTo(0, 0);
+  }
   window.addEventListener('hashchange', function () {
     if (location.hash === '#admin') openAdmin();
+    else if (location.hash === '#quiz') openQuiz();
   });
   if (location.hash === '#admin') openAdmin();
+  if (location.hash === '#quiz') openQuiz();
 
   render();
 
