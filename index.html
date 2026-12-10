@@ -7349,17 +7349,10 @@ var Sync = (function () {
     var j = sub.toJSON ? sub.toJSON() : { endpoint: sub.endpoint, keys: {} };
     var k = j.keys || {};
     if (!j.endpoint || !k.p256dh || !k.auth) return Promise.resolve();
-    return fetch(cfg.url.replace(/\/+$/, '') + '/rest/v1/push_subs', {
-      method: 'POST',
-      headers: {
-        'apikey': cfg.key, 'Authorization': 'Bearer ' + cfg.key,
-        'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates'
-      },
-      body: JSON.stringify([{
-        endpoint: j.endpoint, p256dh: k.p256dh, auth: k.auth,
-        student_phone: (db.student && db.student.phone) || null,
-        platform: 'web', ua: String(navigator.userAgent || '').slice(0, 140)
-      }])
+    return Sync.rpc('push_register', {
+      p_endpoint: j.endpoint, p_p256dh: k.p256dh, p_auth: k.auth,
+      p_phone: (db.student && db.student.phone) || null,
+      p_platform: 'web', p_ua: String(navigator.userAgent || '').slice(0, 140)
     }).catch(function () {});
   }
   function pushEnsure() {
