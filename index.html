@@ -1098,6 +1098,26 @@ html.dark .mqPage{border-color:rgba(105,223,183,.23)}
 /* دمج: فوتر الموقع يختفي وقت التمرين زي التاب بار (الموديول مش عارف #pfoot) */
 body.wo-playing #pfoot{display:none!important}
 </style>
+<style id="p90-av-css">
+.p90av{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;border-radius:50%;overflow:hidden;
+  width:40px;height:40px;background:#E7F3EE;color:#0C4137;font-weight:700;font-size:17px;border:1px solid rgba(12,65,55,.10)}
+.p90av img{width:100%;height:100%;object-fit:cover;display:block}
+.p90av.fb{background:#E7F3EE}
+.me-head{display:flex;align-items:center;gap:12px}
+.adm-nm{display:flex;align-items:center;gap:8px}
+.av-ov{position:fixed;inset:0;z-index:9999;background:rgba(12,65,55,.45);display:flex;align-items:flex-end;justify-content:center;padding:0}
+.av-card{width:100%;max-width:460px;background:#F8FBFA;border-radius:20px 20px 0 0;padding:22px 20px 26px;text-align:center;
+  box-shadow:0 -12px 40px rgba(12,65,55,.18)}
+.av-pic{display:flex;justify-content:center;margin:4px 0 12px}
+.av-card h2{font-size:19px;margin:0 0 6px;color:#0C4137;font-weight:700}
+.av-sub{font-size:13px;color:#6E8B83;margin:0 0 14px;line-height:1.7}
+.av-err{font-size:12.5px;color:#B4641E;min-height:18px;margin-bottom:6px}
+.av-b1{width:100%;background:#0C4137!important;color:#fff!important;border-radius:14px;padding:13px;font-size:15px;font-weight:600;border:0}
+.av-skip{display:block;width:100%;margin-top:10px;background:transparent;border:0;color:#6E8B83;font-size:13.5px;padding:10px;cursor:pointer}
+html.dark .av-card{background:#0E1F1A}
+html.dark .av-card h2{color:#EAF6F2}
+html.dark .av-b1{background:#06D6A0!important;color:#04231C!important}
+</style>
 </head>
 <body>
 <script src="plan90-workout.js"></script>
@@ -4928,6 +4948,16 @@ var Sync = (function () {
       cb(r && r.status === 'ok' ? (r.versions || []) : null);
     }).catch(function () { cb(null); });
   }
+  function adminAvatars(pin, cb) {
+    rpc('avatars_map', { p_pin: pin }).then(function (r) {
+      cb(r && r.status === 'ok' ? (r.map || {}) : null);
+    }).catch(function () { cb(null); });
+  }
+  function adminAvatarClear(pin, id, cb) {
+    rpc('avatar_admin_clear', { p_pin: pin, p_student: id }).then(function (r) {
+      cb(r.status === 'ok');
+    }).catch(function () { cb(false); });
+  }
   function adminReset(pin, id, cb) {
     rpc('admin_reset_device', { p_pin: pin, p_student: id }).then(function (r) {
       cb(r.status === 'ok');
@@ -4949,7 +4979,7 @@ var Sync = (function () {
     adoptSlots: adoptSlots, saveSlots: saveSlots,
     adminPinSet: adminPinSet, adminBootstrap: adminBootstrap, adminList: adminList,
     adminDay: adminDay, adminStudent: adminStudent, adminReset: adminReset, adminSetPin: adminSetPin,
-    adminVersions: adminVersions,
+    adminVersions: adminVersions, adminAvatars: adminAvatars, adminAvatarClear: adminAvatarClear,
     rpc: rpc, cfg: function () { return { url: URL, key: KEY }; },
     lastError: function () { return lastErr; }
   };
@@ -7333,7 +7363,9 @@ var P90_MC = 0;
     pgLoad();
     var t = activeDay(), done = totalComplete(), st = streak(), pg = 0, k;
     for (k in db.pages) pg += db.pages[k];
-    return '<div class="sec" style="padding-top:20px"><div style="font-family:var(--font-body);font-weight:600;font-size:19px;line-height:1.7;padding:2px 0 4px">' + (db.student.name || '') + '</div><div class="muted" style="font-size:12.5px;padding-bottom:4px">' + (db.student.phone || '') + '</div></div>' +
+    return '<div class="sec" style="padding-top:20px"><div class="me-head">' + avCircle(db.student.name, AV.path, 60) +
+      '<div><div style="font-family:var(--font-body);font-weight:600;font-size:19px;line-height:1.7;padding:2px 0 4px">' + (db.student.name || '') + '</div>' +
+      '<div class="muted" style="font-size:12.5px;padding-bottom:4px">' + (db.student.phone || '') + '</div></div></div></div>' +
       '<div class="statgrid">' +
       '<div class="stat"><div class="k">' + ar(st) + '</div><div class="l">أيام ورا بعض</div></div>' +
       '<div class="stat"><div class="k">' + ar(done) + '</div><div class="l">يوم كامل من ٩٠</div></div>' +
@@ -7354,7 +7386,7 @@ var P90_MC = 0;
       (ownerOn() ? '<div style="margin-top:16px"><a href="#admin" class="muted" style="font-size:11.5px">لوحة صاحب الخطة</a></div>' : '') + '</div>';
   }
 
-  var ADM = { step: 'gate', pin: '', rows: [], vers: null, today: '', student: null, days: [], openDay: null, blocks: null, slots: null, ramadan: null, err: '', pinSet: null, busy: false };
+  var ADM = { step: 'gate', pin: '', rows: [], vers: null, av: null, today: '', student: null, days: [], openDay: null, blocks: null, slots: null, ramadan: null, err: '', pinSet: null, busy: false };
 
   /* ==================== نسخة التطبيق عند كل طالب ====================
      الطالب بيبعت نسخته للسيرفر أول ما يفتح (student_version)، واللوحة بتقرأ
@@ -7467,8 +7499,8 @@ var P90_MC = 0;
         rows.map(function (s) {
           var pct = s.total_today ? Math.round(s.done_today / s.total_today * 100) : 0;
           return '<tr class="adm-row" data-id="' + s.id + '" style="cursor:pointer">' +
-            '<td><b style="font-weight:500">' + esc(s.name) + '</b><br><small class="muted" style="font-size:11px">' + esc(s.phone || s.email) + '</small>' +
-              (s.has_pass ? '' : ' <small style="font-size:10.5px;color:#1D4C42">· مفيش باسورد</small>') + '</td>' +
+            '<td><div class="adm-nm">' + avCircle(s.name, ADM.av ? ADM.av[s.id] : null, 34) + '<div><b style="font-weight:500">' + esc(s.name) + '</b><br><small class="muted" style="font-size:11px">' + esc(s.phone || s.email) + '</small>' +
+              (s.has_pass ? '' : ' <small style="font-size:10.5px;color:#1D4C42">· مفيش باسورد</small>') + '</div></div></td>' +
             '<td>' + ar(s.done_today) + '/' + ar(s.total_today) + ' <small class="muted">' + ar(pct) + '٪</small></td>' +
             '<td class="adm-v">' + verCell(s.id) + '</td>' +
             '<td class="muted">' + relTime(s.last_active) + '</td></tr>';
@@ -7483,8 +7515,9 @@ var P90_MC = 0;
     var s = ADM.student, days = ADM.days || [];
     var h = '<div class="backrow"><button class="back" id="adm-back2">' + I.back + ' الطلبة</button></div>' +
       '<div class="sec" style="padding-top:10px">' +
-      '<div style="display:block;font-family:var(--font-body);font-weight:600;font-size:18px;line-height:1.7;padding:6px 0 2px">' + esc(s.name) + '</div>' +
-      '<div class="muted" style="font-size:12.5px;padding-bottom:12px">' + esc(s.phone) + ' · آخر ظهور ' + relTime(s.last_active) + '</div>';
+      '<div class="adm-nm" style="padding:6px 0 2px">' + avCircle(s.name, ADM.av ? ADM.av[s.id] : null, 44) +
+        '<div><div style="font-family:var(--font-body);font-weight:600;font-size:18px;line-height:1.7">' + esc(s.name) + '</div>' +
+        '<div class="muted" style="font-size:12.5px">' + esc(s.phone) + ' · آخر ظهور ' + relTime(s.last_active) + '</div></div></div>';
     if (!days.length) {
       h += '<div class="note" style="margin:0 0 14px">' + I.info + '<div>الطالب سجل بس لسه مفتحش يومه.</div></div>';
     } else {
@@ -7522,6 +7555,7 @@ var P90_MC = 0;
         }).join('') + '</tbody></table></div>';
     }
     h += '<button class="btn ghost" id="adm-newpass">باسورد جديد للطالب</button>' +
+      '<button class="btn ghost" id="adm-avclear" style="margin-top:8px">شيل صورة البروفايل</button>' +
       '<button class="btn ghost" id="adm-reset">فعّل جهاز جديد للطالب</button>';
     if (ADM.err) h += '<div class="err" style="margin-top:12px">' + esc(ADM.err) + '</div>';
     return h + '</div>';
@@ -7547,6 +7581,7 @@ var P90_MC = 0;
       render();
       loadLatest(function () {
         if (ADM.step === 'list') render();
+        Sync.adminAvatars(ADM.pin, function (map) { ADM.av = map || {}; if (ADM.step === 'list' || ADM.step === 'student') render(); });
         Sync.adminVersions(ADM.pin, function (list) {
           if (!list) return;
           var m = {};
@@ -7620,6 +7655,16 @@ var P90_MC = 0;
           ADM.blocks = blocks || [];
           render();
         });
+      });
+    });
+
+    var avclr = document.getElementById('adm-avclear');
+    if (avclr) avclr.addEventListener('click', function () {
+      if (!confirm('هنشيل صورة البروفايل بتاعة الطالب؟ هيرجع يظهر بحرف اسمه.')) return;
+      Sync.adminAvatarClear(ADM.pin, ADM.student.id, function (ok) {
+        if (ok) { if (ADM.av) delete ADM.av[ADM.student.id]; ADM.err = 'اتشالت — الطالب هيظهر بحرف اسمه.'; }
+        else ADM.err = 'حصلت مشكلة، جرّب تاني.';
+        render();
       });
     });
 
@@ -9597,6 +9642,114 @@ var P90_MC = 0;
     }
     cb('النوع ده مش مدعوم. اختار صورة أو فيديو MP4.');
   }
+
+  /* ===== صورة البروفايل ===== */
+  var AV = { path: null, checked: false, asked: false, busy: false, blob: null, url: '' };
+  var AV_SKIP = 'plan90.avskip';
+  function avURL(path) { return fdMediaURL(path); }
+  function avCircle(name, path, px, cls) {
+    var u = avURL(path), ch = String(name || '؟').trim().charAt(0) || '؟';
+    var style = px ? ' style="width:' + px + 'px;height:' + px + 'px;font-size:' + Math.round(px * 0.42) + 'px"' : '';
+    var c = 'p90av' + (cls ? ' ' + cls : '');
+    if (u) return '<span class="' + c + '"' + style + '><img src="' + esc(u) + '" alt="" loading="lazy"></span>';
+    return '<span class="' + c + ' fb"' + style + '>' + esc(ch) + '</span>';
+  }
+  function avSkipped() {
+    try { var t = +(localStorage.getItem(AV_SKIP) || 0); return !!t && (Date.now() - t) < 3 * 24 * 3600 * 1000; } catch (e) { return false; }
+  }
+  function avClose() { var o = document.getElementById('av-ov'); if (o && o.parentNode) o.parentNode.removeChild(o); }
+  function avSkip() { try { localStorage.setItem(AV_SKIP, String(Date.now())); } catch (e) {} avClose(); }
+  function avCheck() {
+    if (!Sync.on() || !db.token || AV.checked) return;
+    /* ما نطلبش صورة والطالب لسه في شاشة الدخول/الباسورد أو في الإعداد الأول */
+    if (window.__p90gate || (window.S && (S.slots || S.set || S.inbox || S.admin)) || !document.querySelector('[data-tab]')) return;
+    AV.checked = true;
+    Sync.rpc('feed_me', { p_token: db.token }).then(function (r) {
+      var pr = (r && r.status === 'ok') ? r.profile : null;
+      AV.path = pr ? (pr.avatar || null) : null;
+      if (S.tab === 'me') render();
+      if (!AV.path && !avSkipped()) avPrompt();
+    }).catch(function () {});
+  }
+  function avPrompt() {
+    if (AV.asked || document.getElementById('av-ov')) return;
+    AV.asked = true;
+    var nm = (db.student && db.student.name) || '';
+    var o = document.createElement('div');
+    o.id = 'av-ov'; o.className = 'av-ov';
+    o.innerHTML = '<div class="av-card" role="dialog" aria-modal="true">' +
+        '<div class="av-pic" id="av-pic">' + avCircle(nm, null, 104) + '</div>' +
+        '<h2>حطّ صورة ليك</h2>' +
+        '<p class="av-sub">الصورة دي هتظهر جنب اسمك في المجتمع ولوحة المتصدرين وأي حتة فيها اسمك.</p>' +
+        '<div class="av-err" id="av-err"></div>' +
+        '<button class="btn av-b1" type="button" id="av-pick">اختار صورة من موبايلك</button>' +
+        '<button class="av-skip" type="button" id="av-skip">مش دلوقتي</button>' +
+        '<input type="file" id="av-file" accept="image/*" hidden>' +
+      '</div>';
+    document.body.appendChild(o);
+    document.getElementById('av-pick').addEventListener('click', function () { document.getElementById('av-file').click(); });
+    document.getElementById('av-skip').addEventListener('click', avSkip);
+    document.getElementById('av-file').addEventListener('change', function (e) {
+      var f = e.target.files && e.target.files[0];
+      if (f) avTake(f);
+    });
+  }
+  function avTake(file) {
+    if (AV.busy) return;
+    var er = document.getElementById('av-err');
+    if (er) er.textContent = '';
+    if (!/^image\//.test(file.type || '')) { if (er) er.textContent = 'ده مش ملف صورة.'; return; }
+    fdShrink(file, 512, true, function (b) {
+      if (!b) { if (er) er.textContent = 'مقدرتش أقرأ الصورة دي — جرّب صورة تانية.'; return; }
+      AV.blob = b;
+      try { if (AV.url) URL.revokeObjectURL(AV.url); } catch (e) {}
+      AV.url = URL.createObjectURL(b);
+      var pic = document.getElementById('av-pic');
+      if (pic) pic.innerHTML = '<span class="p90av" style="width:104px;height:104px"><img src="' + esc(AV.url) + '" alt=""></span>';
+      var b1 = document.getElementById('av-pick');
+      if (b1) {
+        var fresh = b1.cloneNode(true);
+        fresh.id = 'av-save'; fresh.textContent = 'احفظ الصورة';
+        b1.parentNode.replaceChild(fresh, b1);
+        fresh.addEventListener('click', avSave);
+      }
+    });
+  }
+  function avSave() {
+    if (AV.busy || !AV.blob) return;
+    AV.busy = true;
+    var er = document.getElementById('av-err'), b = document.getElementById('av-save');
+    if (b) { b.textContent = 'بترفع…'; b.disabled = true; }
+    fdUpload(AV.blob, 'avatars', 'jpg', function (err, path) {
+      if (err) {
+        AV.busy = false;
+        if (b) { b.textContent = 'احفظ الصورة'; b.disabled = false; }
+        if (er) er.textContent = 'الرفع فشل — اتأكد من النت وجرّب تاني (تقدر تكمل عادي وتعمله بعدين).';
+        return;
+      }
+      Sync.rpc('avatar_set', { p_token: db.token, p_path: path }).then(function (r) {
+        AV.busy = false;
+        if (r && r.status === 'ok') {
+          AV.path = path; AV.blob = null;
+          try { localStorage.removeItem(AV_SKIP); } catch (e) {}
+          avClose(); render();
+        } else {
+          if (b) { b.textContent = 'احفظ الصورة'; b.disabled = false; }
+          if (er) er.textContent = 'مقدرتش أحفظ الصورة — جرّب تاني بعد شوية.';
+        }
+      }).catch(function () {
+        AV.busy = false;
+        if (b) { b.textContent = 'احفظ الصورة'; b.disabled = false; }
+        if (er) er.textContent = 'مفيش نت — جرّب تاني بعد شوية.';
+      });
+    });
+  }
+  var _avTries = 0;
+  var _avIv = setInterval(function () {
+    if (AV.checked || ++_avTries > 40) { clearInterval(_avIv); return; }
+    avCheck();
+  }, 1500);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) avCheck(); });
 
   function fdPublish() {
     if (FD.busy) return;
