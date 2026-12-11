@@ -10806,11 +10806,12 @@ var P90_MC = 0;
 })();
 </script>
 <script>if ('serviceWorker' in navigator) {
+  // كان فيه نسخة شغالة قبل كده؟ لو لأ، دي أول مرة والأب ديه متعملش ريلود
+  var __swHadController = !!navigator.serviceWorker.controller;
   var __swReloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', function () {
     // نسخة جديدة أخدت التحكم: نعيد التحميل مرة واحدة عشان الصفحة تبقى النسخة الجديدة
-    if (__swReloaded) return;
-    if (!navigator.serviceWorker.controller) return;
+    if (!__swHadController || __swReloaded) return;
     __swReloaded = true;
     try { location.reload(); } catch (e) { }
   });
