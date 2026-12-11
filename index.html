@@ -7191,7 +7191,7 @@ var MQ=(function(){
     bindOrder();
     Array.prototype.forEach.call(view.querySelectorAll('.task[data-k]'), function (b) {
       b.addEventListener('click', function (e) {
-        if (e.target.closest && e.target.closest('[data-goto]')) return;
+        if (e.target.closest && e.target.closest('[data-goto="workout"]')) return;
         toggle(b.dataset.d, b.dataset.k);
         var wasOn = b.getAttribute('aria-pressed') === 'true';
         b.setAttribute('aria-pressed', wasOn ? 'false' : 'true');

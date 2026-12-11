@@ -421,7 +421,7 @@ var WO_DATA = {
     h += '<div class="wo-grid">' + MUSCLES.map(function (m) {
       var list = m.ex[W.level];
       return '<button class="wo-card" data-act="muscle" data-m="' + m.id + '">' +
-        '<span class="cnt">' + ar(list.length) + ' تمارين</span>' +
+        '<span class="cnt"><b>' + ar(list.length) + '</b> تمارين</span>' +
         poseImg(m.id, W.level, 1, 'fig') +
         '<b>' + esc(m.name) + '</b><small>' + esc(m.sub) + ' · ' + mmss(planStats(m.id, W.level).total) + '</small></button>';
     }).join('') + '</div>';
