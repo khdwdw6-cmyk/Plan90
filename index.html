@@ -6143,9 +6143,9 @@ var MQ=(function(){
   /* الوقت بيتعرض جوه حاوية LTR معزولة، عشان الترتيب اللي المستخدم شايفه
      يبقى دايمًا البداية ثم النهاية (بدون ما الـbidi يقلبهم) */
   function tRange(a, e) {
-    var one = function (m) { return '<span dir="ltr" style="unicode-bidi:isolate">' + fmt(m) + '</span>'; };
-    if (e == null || e <= a) return '<span dir="ltr" style="unicode-bidi:isolate;display:inline-block">' + fmt(a) + '</span>';
-    return '<span dir="ltr" style="unicode-bidi:isolate;display:inline-block">' + one(a) + ' – ' + one(e) + '</span>';
+    var one = function (m) { return '<span dir="rtl" style="unicode-bidi:isolate">' + fmt(m) + '</span>'; };
+    if (e == null || e <= a) return '<span dir="rtl" style="unicode-bidi:isolate;display:inline-block">' + fmt(a) + '</span>';
+    return '<span dir="rtl" style="unicode-bidi:isolate;display:inline-block">' + one(a) + ' – ' + one(e) + '</span>';
   }
   function taskRow(s, b) {
     if (ZG_KEYS[b.k]) return zkRow(s, b);
