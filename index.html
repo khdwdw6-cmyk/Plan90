@@ -8504,7 +8504,7 @@ var P90_MC = 0;
       if (!g || !RM[g] || b.s == null) continue;
       var fk = s + '|' + g;
       if (RM.fired[fk]) continue;
-      if (now >= b.s && now <= b.s + 45) {
+      if (now >= b.s && now <= b.s + 2) {
         RM.fired[fk] = 1; dirty = true; rsave();
         (function (lab, kd) {
           p90PushKill(P90_KIND_OF[kd], function (has) {
@@ -8519,7 +8519,7 @@ var P90_MC = 0;
       if (zf[3] == null || zf[0] === 'qd' || !RM[zf[0]]) continue;
       var fkk = s + '|' + zf[0];
       if (RM.fired[fkk]) continue;
-      if (now >= zf[3] && now <= zf[3] + 45) {
+      if (now >= zf[3] && now <= zf[3] + 2) {
         RM.fired[fkk] = 1; dirty = true; rsave();
         (function (nm, kd) {
           p90PushKill(P90_KIND_OF[kd], function (has) {
@@ -8534,7 +8534,7 @@ var P90_MC = 0;
     var qk = s + '|q';
     if (RM.qd && !RM.fired[qk]) {
       var tm = hm2min(notifTimeFor(s));
-      if (tm != null && now >= tm && now <= tm + 45) {
+      if (tm != null && now >= tm && now <= tm + 2) {
         var q = qOf(todayQ());
         RM.fired[qk] = 1; dirty = true; rsave();
         p90PushKill('__motif', function (has) {
@@ -10495,7 +10495,7 @@ var P90_MC = 0;
       if (!r || !r.on) return;
       var n = (typeof nowMin === 'number') ? nowMin : (new Date().getHours() * 60 + new Date().getMinutes());
       var t = remMins(r.time);
-      if (n < t || n > t + 45) return;
+      if (n < t || n > t + 2) return;
       if (r.last === remTodayKey()) return;
       if (remDoneToday()) return;
       if (!remShow('وقت التمرين', remBody())) return;
