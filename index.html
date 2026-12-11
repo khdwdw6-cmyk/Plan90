@@ -10093,21 +10093,6 @@ var P90_MC = 0;
     var btn = document.getElementById('nt-send');
     if (btn) { btn.disabled = true; }
     say('بيبعت…');
-    if (ADM.aud === 'some') {
-      // موجّه: بيتحفظ جوه التطبيق للناس المختارين بس، ومفيش بث للكل
-      Sync.rpc('admin_notice', { p_pin: ADM.pin, p_title: t, p_body: b, p_url: u || null, p_students: picked })
-        .then(function (r) {
-          if (btn) btn.disabled = false;
-          if (r && r.status === 'ok') {
-            say('اتحفظ لـ' + ar(r.count || picked.length) + ' طالب. هيشوفوه في الإشعارات جوه التطبيق — إشعار الموبايل (push) لسه بيتبعت للكل بس.');
-            if (ti) ti.value = ''; if (bo) bo.value = '';
-          } else if (r && r.status === 'bad_pin') { say('الباسورد مش مقبول. اقفل اللوحة وادخل تاني.'); }
-          else if (r && r.status === 'empty') { say('اكتب العنوان والنص الأول.'); }
-          else { say('الإرسال ماحصلش. جرّب تاني.'); }
-        })
-        .catch(function () { if (btn) btn.disabled = false; say('مش قادر أوصل للسيرفر.'); });
-      return;
-    }
     fetch(cfg.url.replace(/\/+$/, '') + '/functions/v1/notify', {
       method: 'POST',
       headers: { 'apikey': cfg.key, 'Authorization': 'Bearer ' + cfg.key, 'Content-Type': 'application/json' },
@@ -10121,7 +10106,9 @@ var P90_MC = 0;
       if (btn) btn.disabled = false;
       if (r && r.status === 'ok') {
         var ntsTot = (r.sent || 0) + ((r.fcm && r.fcm.sent) || 0);
-        say('اتبعت لـ' + ar(ntsTot) + ' جهاز' + (r.failed ? (' · فشل ' + ar(r.failed)) : '') + '.');
+        var tgt = r.targeted ? (' · اتحفظ لـ' + ar(r.students || 0) + ' طالب') : '';
+        say('اتبعت لـ' + ar(ntsTot) + ' جهاز' + tgt + (r.failed ? (' · فشل ' + ar(r.failed)) : '') +
+          (r.targeted && ntsTot === 0 ? ' — مفيش جهاز مربوط بالطلبة المختارين لسه، الإشعار اتحفظ لهم جوه التطبيق بس.' : '.'));
         if (db.token) {
           Sync.rpc('feed_post', {
             p_token: db.token, p_name: (db.student && db.student.name) || 'الأدمن',
