@@ -4818,10 +4818,38 @@ var Sync = (function () {
       if (!db().student) db().student = { name: res.name || 'طالب', phone: res.phone || '', since: '' };
       db().student.name = res.name || db().student.name;
       db().student.phone = res.phone || db().student.phone;
+      // المواعيد الثابتة: الداتابيز هي الأصل. لو العمود لسه مش موجود (السكربت
+      // ما اتشغّلش) منلمسش حاجة، ولو الداتابيز فاضية تمامًا بنرفع اللي على الجهاز مرة واحدة.
+      if ('slots' in res || 'ramadan' in res) {
+        if (res.slots == null && res.ramadan == null) {
+          if ((db().slots && db().slots.length) || (db().ramadanSlots && db().ramadanSlots.length)) adoptSlots();
+        } else {
+          db().slots = res.slots || [];
+          db().ramadanSlots = res.ramadan || [];
+        }
+      }
       save();
       done && done(true);
     }).catch(function () { done && done(false); });
   }
+
+  // ---------- المواعيد الثابتة ----------
+  function pushSlots(fn) {
+    if (!on() || !db().token) return;
+    rpc(fn, { p_token: db().token, p_slots: db().slots || [], p_ramadan: db().ramadanSlots || [] })
+      .then(function (r) {
+        if (!r) return;
+        if (r.status === 'ok') { db().slotsSynced = true; save(); return; }
+        if (r.status === 'already') {          // حد تاني سبقنا: الداتابيز هي الصح
+          if (r.slots) db().slots = r.slots;
+          if (r.ramadan) db().ramadanSlots = r.ramadan;
+          save();
+        }
+      })
+      .catch(function () {});
+  }
+  function adoptSlots() { pushSlots('student_slots_adopt'); }
+  function saveSlots()  { pushSlots('student_slots_set'); }
 
   // ---------- دفع التغييرات ----------
   function flush() {
@@ -4902,6 +4930,7 @@ var Sync = (function () {
     identNorm: identNorm, identOk: identOk, login: login, signup: signup,
     setPass: setPass, claim: claim, passState: passState, adminSetPass: adminSetPass,
     pushCheck: pushCheck, pushPages: pushPages, flush: flush,
+    adoptSlots: adoptSlots, saveSlots: saveSlots,
     adminPinSet: adminPinSet, adminBootstrap: adminBootstrap, adminList: adminList,
     adminDay: adminDay, adminStudent: adminStudent, adminReset: adminReset, adminSetPin: adminSetPin,
     adminVersions: adminVersions,
@@ -6588,7 +6617,7 @@ var MQ=(function(){
       (ownerOn() ? '<div style="margin-top:16px"><a href="#admin" class="muted" style="font-size:11.5px">لوحة صاحب الخطة</a></div>' : '') + '</div>';
   }
 
-  var ADM = { step: 'gate', pin: '', rows: [], vers: null, today: '', student: null, days: [], openDay: null, blocks: null, err: '', pinSet: null, busy: false };
+  var ADM = { step: 'gate', pin: '', rows: [], vers: null, today: '', student: null, days: [], openDay: null, blocks: null, slots: null, ramadan: null, err: '', pinSet: null, busy: false };
 
   /* ==================== نسخة التطبيق عند كل طالب ====================
      الطالب بيبعت نسخته للسيرفر أول ما يفتح (student_version)، واللوحة بتقرأ
@@ -6736,6 +6765,24 @@ var MQ=(function(){
           '<span class="tx"><b style="font-weight:500">' + esc(labels[b.k] || b.k) + '</b></span></div>';
       }).join('') + '</div>';
     }
+    if (ADM.slots && ADM.slots.length) {
+      h += '<div style="padding:16px 0 6px;font-size:13px;font-weight:600">المواعيد الثابتة (' + ar(ADM.slots.length) + ')</div>' +
+        '<div class="list" style="padding:0 4px"><table class="adm"><thead><tr><th>اليوم</th><th>من</th><th>لحد</th><th>الاسم</th></tr></thead><tbody>' +
+        ADM.slots.map(function (x) {
+          return '<tr><td>' + (WD[+x.dow] || '') + '</td><td>' + esc(x.from) + '</td><td>' + esc(x.to) + '</td><td>' + esc(x.label || '—') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    } else if (ADM.slots && !ADM.slots.length) {
+      h += '<div class="note" style="margin:14px 0 6px">' + I.info + '<div>الطالب دخل شاشة المواعيد وقال «مفيش مواعيد».</div></div>';
+    } else {
+      h += '<div class="note" style="margin:14px 0 6px">' + I.info + '<div>الطالب مدخلش مواعيده لسه.</div></div>';
+    }
+    if (ADM.ramadan && ADM.ramadan.length) {
+      h += '<div style="padding:14px 0 6px;font-size:13px;font-weight:600">مواعيد رمضان (' + ar(ADM.ramadan.length) + ')</div>' +
+        '<div class="list" style="padding:0 4px"><table class="adm"><thead><tr><th>اليوم</th><th>من</th><th>لحد</th><th>الاسم</th></tr></thead><tbody>' +
+        ADM.ramadan.map(function (x) {
+          return '<tr><td>' + (WD[+x.dow] || '') + '</td><td>' + esc(x.from) + '</td><td>' + esc(x.to) + '</td><td>' + esc(x.label || '—') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
     h += '<button class="btn ghost" id="adm-newpass">باسورد جديد للطالب</button>' +
       '<button class="btn ghost" id="adm-reset">فعّل جهاز جديد للطالب</button>';
     if (ADM.err) h += '<div class="err" style="margin-top:12px">' + esc(ADM.err) + '</div>';
@@ -6809,11 +6856,17 @@ var MQ=(function(){
         var id = row.dataset.id;
         ADM.student = (ADM.rows || []).filter(function (r) { return r.id === id; })[0] || null;
         if (!ADM.student) return;
-        ADM.days = []; ADM.openDay = null; ADM.blocks = null; ADM.err = '';
+        ADM.days = []; ADM.openDay = null; ADM.blocks = null; ADM.slots = null; ADM.ramadan = null; ADM.err = '';
         ADM.step = 'student';
         render();
         Sync.adminStudent(ADM.pin, id, function (res) {
-          if (res) { ADM.days = res.days || []; if (res.student) ADM.student = res.student; render(); }
+          if (res) {
+            ADM.days = res.days || [];
+            ADM.slots = (res.slots !== undefined ? res.slots : (res.student && res.student.slots)) || null;
+            ADM.ramadan = (res.ramadan !== undefined ? res.ramadan : (res.student && res.student.ramadan_slots)) || null;
+            if (res.student) ADM.student = res.student;
+            render();
+          }
         });
       });
     });
@@ -8116,10 +8169,10 @@ var MQ=(function(){
       }
       list.push({ dow: d, from: f, to: t, label: lb.slice(0, 40) });
       list.sort(function (p, q) { return +p.dow - +q.dow || toMin(p.from) - toMin(q.from); });
-      save(); redraw();
+      save(); Sync.saveSlots(); redraw();
     });
     Array.prototype.forEach.call(view.querySelectorAll('[data-del]'), function (b) {
-      b.addEventListener('click', function () { list.splice(+b.dataset.del, 1); save(); redraw(); });
+      b.addEventListener('click', function () { list.splice(+b.dataset.del, 1); save(); Sync.saveSlots(); redraw(); });
     });
     var done = document.getElementById('slDone');
     if (done) done.addEventListener('click', function () {
@@ -8305,7 +8358,7 @@ var MQ=(function(){
     if (t.hasAttribute('data-exam-later')) { db.examsAsked = true; save(); render(); return; }
     if (t.hasAttribute('data-ram-slots')) {
       if (!db.ramadanSlots.length) db.ramadanSlots = (db.slots || []).slice();
-      S.slots = 'ramadan'; save(); render(); window.scrollTo(0, 0); return;
+      S.slots = 'ramadan'; save(); Sync.saveSlots(); render(); window.scrollTo(0, 0); return;
     }
     if (t.hasAttribute('data-ram-later')) { db.ramadanAsked = true; save(); render(); return; }
     S.slots = 'edit'; render(); window.scrollTo(0, 0);
