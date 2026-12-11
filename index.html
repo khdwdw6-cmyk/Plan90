@@ -6596,7 +6596,7 @@ var MQ=(function(){
         '<div class="stepper"><button data-q="-1" ' + (pg <= 0 ? 'disabled' : '') + '>−</button><button data-q="1" ' + (pg >= target ? 'disabled' : '') + '>+</button></div></div>' +
         '<button class="qopen" data-goto="quran" data-qday="' + esc(s) + '">افتح المصحف ←</button></div>';
     }
-    if (!isOther) h += qLinkRow(s);
+    if (!isOther) h += qLinkRow(s) + qLegendsRow(s);
     h += installHint();
     h += noteBox();
     return h;
@@ -8096,6 +8096,12 @@ var P90_MC = 0;
     return h + '</article>';
   }
 
+  function qLegendsRow(s) {
+    if (s !== todayISO() || !inPlan(s)) return '';
+    return '<a class="mqlink" href="#legends" data-legends="1"><span class="ic">' + I.trophy + '</span>' +
+      '<span class="tx"><b>أسئلة الأساطير</b>اليوم ' + ar(dayNum(s)) + ' · ١٠ أسئلة</span>' +
+      '<span class="go">افتح ←</span></a>';
+  }
   function qLinkRow(s) {
     if (s !== todayISO() || !inPlan(s)) return '';
     var pend = pendingDays().length, done = answered(s);
@@ -8784,7 +8790,19 @@ var P90_MC = 0;
     if (hh === 'motivation') return null;
     return null;
   }
+  function openLegends() {
+    S.inbox = false; S.admin = false; S.tab = 'feed'; FD.sub = 'quiz';
+    try { location.hash = ''; } catch (e) {}
+    render(); window.scrollTo(0, 0);
+  }
+  window.__p90openLegends = openLegends;
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-legends]') : null;
+    if (!t) return;
+    e.preventDefault(); openLegends();
+  }, true);
   function applyHash() {
+    if ((location.hash || '') === '#legends') { openLegends(); return true; }
     var s = hashDay();
     var wantMot = (location.hash || '') === '#motivation';
     if (!s && !wantMot) return false;
@@ -9335,7 +9353,7 @@ var P90_MC = 0;
 
   function fdFeedBody() {
     return '<div id="qz-rk-slot">' + qzRankCard() + '</div>' +
-      qzBoard() + '<div class="fd-comp" id="fd-comp">' + fdCompInner() + '</div>' +
+      qzBoard() + qzPlanCard() + '<div class="fd-comp" id="fd-comp">' + fdCompInner() + '</div>' +
       '<div id="fd-list"></div><div id="fd-foot"></div>';
   }
   function fdTabsHTML() {
@@ -9352,7 +9370,7 @@ var P90_MC = 0;
         '<div style="padding:2px 18px 18px"><button class="btn" data-fdlogin="1">ادخل بحسابك</button></div>' +
         '<div class="sec"><div class="sec-head"><h2>إيه اللي هتلاقيه هنا</h2></div><div class="list">' +
         '<div class="rowlink"><span class="ico">' + I.chat + '</span><span class="tx"><b>بوستات وأسئلة</b><small>شارك يومك واسأل اللي معاك في الخطة</small></span></div>' +
-        '<div class="rowlink"><span class="ico">' + I.spark + '</span><span class="tx"><b>أسئلة الأساطير</b><small>بنك الأسئلة الأصلي · جاوب واعرف نتيجتك مع باقي الطلبة</small></span></div>' +
+        '<div class="rowlink"><span class="ico">' + I.spark + '</span><span class="tx"><b>أسئلة الأساطير</b><small>جاوب واعرف نتيجتك مع باقي الطلبة</small></span></div>' +
         '<div class="rowlink"><span class="ico">' + I.flame + '</span><span class="tx"><b>نقطك</b><small>شوف ترتيبك وانتظامك</small></span></div>' +
         '</div></div>';
     }
@@ -9766,7 +9784,7 @@ var P90_MC = 0;
     return '<div class="lgh2">' +
       '<svg class="lgh-engr" viewBox="0 0 300 150" preserveAspectRatio="none">' + engr + '</svg>' +
       '<div class="lgh-top"><span class="lgh-med">' + P90_MEDAL(5, 62) + '</span>' +
-        '<div class="lgh-tx"><b>أسئلة الأساطير</b><span>بنك الأسئلة الأصلي · ٩٠ يوم × ١٠ أسئلة</span></div></div>' +
+        '<div class="lgh-tx"><b>أسئلة الأساطير</b><span>٩٠ يوم × ١٠ أسئلة · سؤال من كل مجال</span></div></div>' +
       '<div class="lgh-rule"></div>' +
       '<div class="lgh-stats">' +
         '<div class="st"><b>' + ar((QZ.st && QZ.st.today) || 0) + '</b><span>يوم النهاردة</span></div>' +
@@ -9790,7 +9808,7 @@ var P90_MC = 0;
     var h = '<div class="backrow"><button class="back" data-lgb="back">' + I.back + ' الأساطير</button></div>' +
       '<div class="sec" style="padding-top:6px">' +
       '<div class="lgb-h"><span class="m">' + P90_MEDAL(5, 34) + '</span><b>متصدّرون الأساطير</b></div>' +
-      '<p class="lgb-sub">ترتيب بنك الأسئلة الأصلي — منفصل عن متصدّرين «أسئلة اليوم»</p>' +
+      '<p class="lgb-sub">ترتيب نقاط أسئلة الأساطير كلها</p>' +
       '<div class="seg"><button data-lgb="scope" data-sc="day" aria-selected="' + (QZ.scope === 'day') + '">النهاردة</button>' +
       '<button data-lgb="scope" data-sc="plan" aria-selected="' + (QZ.scope === 'plan') + '">الخطة كاملة</button></div>';
     if (rows === null) return h + '<div class="fd-sk"></div></div>';
@@ -9821,6 +9839,7 @@ var P90_MC = 0;
     if (a === 'scope') { QZ.scope = b.getAttribute('data-sc'); QZ.board = null; fdPaint(); qzLoadBoard(true); return; }
   }, true);
   function qzLoadTop(force) {
+    qzLoadPlan(force);
     if (!fdReady() || (QZ.top && !force && Date.now() - (QZ.topAt || 0) < 60000)) return;
     qzRpc('quiz_top3').then(function (r) {
       QZ.top = r.status === 'ok' ? (r.top || []) : []; QZ.topAt = Date.now();
@@ -9839,7 +9858,26 @@ var P90_MC = 0;
         '<span class="nm">' + esc(r.name) + '</span><span class="pt">' + ar(r.points) + ' نقطة</span></div>';
     }).join('') + '</div>';
   }
-  function qzBoardInner() { return qzCard('متصدّرون الخطة كاملة', QZ.top); }
+  function qzPlanInner() {
+    var rows = QZ.plan;
+    var h = '<div class="qz-board"><h3>' + I.trophy + 'متصدّرون الخطة كاملة</h3>';
+    if (rows === null || rows === undefined) return h + '<div class="fd-sk"></div></div>';
+    if (!rows.length) return h + '<div class="qz-none">لسه محدش كمّل يوم كامل</div></div>';
+    return h + rows.map(function (r, i) {
+      return '<div class="qz-row r' + (i + 1) + '"><span class="qz-rank">' + ar(i + 1) + '</span>' + fdAv(r.name, r.avatar, false, true) +
+        '<span class="nm">' + esc(r.name) + '</span><span class="pt">' + ar(r.days) + ' يوم</span></div>';
+    }).join('') + '</div>';
+  }
+  function qzPlanCard() { return '<div id="qz-plan-slot">' + qzPlanInner() + '</div>'; }
+  function qzLoadPlan(force) {
+    if (!fdReady() || (QZ.plan && !force && Date.now() - (QZ.planAt || 0) < 60000)) return;
+    qzRpc('plan_board').then(function (r) {
+      QZ.plan = (r && r.status === 'ok') ? (r.top || []) : [];
+      QZ.planAt = Date.now();
+      var el = document.getElementById('qz-plan-slot'); if (el) el.innerHTML = qzPlanInner();
+    }).catch(function () { QZ.plan = []; var el = document.getElementById('qz-plan-slot'); if (el) el.innerHTML = qzPlanInner(); });
+  }
+  function qzBoardInner() { return qzCard('متصدّرون الأساطير', QZ.top); }
   function qzBoard() { return '<div id="qz-board-slot">' + qzBoardInner() + '</div>'; }
   function qzRankCard() { return qzPodium('متصدّرون النهاردة', qzRk.data); }
   function qzRankPaint() {
