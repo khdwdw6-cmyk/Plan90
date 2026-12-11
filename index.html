@@ -5242,6 +5242,7 @@ var MQ=(function(){
   'use strict';
   var C=QMeta[0], P=QMeta[1], J=QMeta[2], total=P.length-1;
   var A='https://everyayah.com/data/Minshawy_Murattal_128kbps/';
+  var ZOOM=[1,1.25,1.5,1.75,2];
   var S0=C.map(function(c){return c[2];}).concat([6236]);
   var D=null, loading=null, E=null, sourceKey=null, wanted=false, playing=false, request=0, isIntro=false;
   var root=null, page=1, selected=-1, date=null, ward=null, jump=null, sheetVersion=0, focusFrom=null;
@@ -5252,6 +5253,7 @@ var MQ=(function(){
     if(!Array.isArray(x.marks)) x.marks=[];
     if(!x.read) x.read={}; if(!x.day) x.day={};
     if([.75,1,1.25,1.5].indexOf(x.rate)<0) x.rate=1;
+    if(ZOOM.indexOf(x.zoom)<0) x.zoom=1;
     return x;
   }
   function locate(list,n){var lo=0, hi=list.length-1;while(lo+1<hi){var m=(lo+hi)>>1;if(list[m]<=n)lo=m;else hi=m;}return lo;}
@@ -5300,7 +5302,7 @@ var MQ=(function(){
     '<header class="mqFocusHead" aria-label="تنقّل المصحف">'+
       '<button type="button" class="mqIcon" data-mq="exit" aria-label="رجوع للخطة" title="رجوع للخطة">'+mi('back')+'</button>'+
       '<div class="mqPlace"><button type="button" data-mq="browse" class="mqWhere" aria-label="السورة والصفحة، افتح الفهرس"><b id="mqTitle">المصحف</b><small id="mqSub"></small></button><button type="button" data-mq="mark" id="mqMark" class="mqIcon" aria-pressed="false" aria-label="احفظ علامة" title="علامة">'+mi('mark')+'</button></div>'+
-      '<button type="button" class="mqIcon" data-mq="search" aria-label="بحث في المصحف" title="بحث">'+mi('search')+'</button><button type="button" class="mqIcon" data-mq="tools" aria-label="أدوات المصحف" title="أدوات المصحف">'+mi('settings')+'</button></header>'+
+      '<span class="mqZoomCtl" id="mqZoomCtl" role="group" aria-label="حجم نص المصحف">'+'<button type="button" class="mqZoomBtn" data-mq="zoomOut" id="mqZoomOut" aria-label="صغّر نص المصحف">A−</button>'+'<button type="button" class="mqZoomBtn" data-mq="zoomIn" id="mqZoomIn" aria-label="كبّر نص المصحف">A+</button></span>'+'<button type="button" class="mqIcon" data-mq="search" aria-label="بحث في المصحف" title="بحث">'+mi('search')+'</button><button type="button" class="mqIcon" data-mq="tools" aria-label="أدوات المصحف" title="أدوات المصحف">'+mi('settings')+'</button></header>'+
     '<small class="mqWard" id="mqWard" hidden></small>'+
     '<div class="mqPage" id="mqPage" aria-label="نص صفحة المصحف"><p class="mqEmpty">بيفتح المصحف…</p></div>'+
     '<div class="mqFocusFoot"><div class="mqFocusMinor"><span id="mqTrack">المنشاوي · مرتّل</span><div class="mqFocusActions"><button type="button" class="mqIcon" data-mq="prev" aria-label="الصفحة السابقة">'+mi('prev')+'</button><button type="button" class="mqIcon" data-mq="next" aria-label="الصفحة التالية">'+mi('next')+'</button><button type="button" class="mqIcon" data-mq="tafsir" aria-label="التفسير" title="التفسير" disabled>'+mi('book')+'</button><button type="button" data-mq="read" id="mqRead" aria-pressed="false" disabled>قرأت الصفحة</button></div></div>'+
@@ -5348,6 +5350,9 @@ var MQ=(function(){
   }
   function fitPage(){
     var host=q('mqPage'), inner=q('mqFit');if(!host||!inner||!host.clientWidth||!host.clientHeight)return;
+    // التكبير لازم يتحدد قبل القياس: السكرول بار بتاع الصفحة بياكل جزء من العرض.
+    var z=state().zoom||1;
+    host.classList.toggle('mqZoom',z>1);
     var css=getComputedStyle(host), h=host.clientHeight-parseFloat(css.paddingTop)-parseFloat(css.paddingBottom);
     var w=host.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight);
     if(h<1||w<1)return;
@@ -5378,6 +5383,19 @@ var MQ=(function(){
     // then let the font grow into what the wider leading leaves behind.
     searchLeading();best=searchFont();searchLeading();
     for(var g=0;g<14&&best>8&&inner.scrollWidth>w+1;g++){best=best*.96;test(best);}
+    // حجم النص اللي اختاره القارئ (A− / A+): الفيت بيتحسب على المقاس العادي الأول،
+    // وبعدها بنضرب في معامل التكبير، ونسيب الصفحة تتزحلق رأسيًا بدل ما النص يتقصّ.
+    if(z>1){
+      var scaled=best*z;
+      for(var gz=0;gz<14&&scaled>8;gz++){
+        inner.style.setProperty('--mq-fit-size',scaled+'px');
+        if(inner.scrollWidth<=w+1)break;
+        scaled*=.96;
+      }
+      inner.style.marginTop='0px';
+      host.scrollTop=0;host.classList.add('mqFitted');
+      return;
+    }
     var inkBottom=inner.lastElementChild.getBoundingClientRect().bottom-inner.getBoundingClientRect().top;
     var extra=h-inkBottom;
     inner.style.marginTop=Math.max(0,Math.floor(extra/2))+'px';
@@ -5385,6 +5403,22 @@ var MQ=(function(){
     var over=host.scrollHeight-host.clientHeight;
     if(over>1)inner.style.marginTop=Math.max(0,Math.floor(extra/2)-over)+'px';
     host.scrollTop=0;host.classList.add('mqFitted');
+  }
+  function zoomSync(){
+    if(!root)return;
+    var i=ZOOM.indexOf(state().zoom);if(i<0)i=0,state().zoom=1;
+    var out=btn('zoomOut'), inn=btn('zoomIn'), ctl=q('mqZoomCtl');
+    var pct=ar(Math.round(ZOOM[i]*100))+'٪';
+    if(out){out.disabled=i<=0;out.setAttribute('aria-label','صغّر نص المصحف · الحجم الحالي '+pct);out.title=i<=0?'الحجم العادي':'صغّر النص';}
+    if(inn){inn.disabled=i>=ZOOM.length-1;inn.setAttribute('aria-label','كبّر نص المصحف · الحجم الحالي '+pct);inn.title='كبّر النص';}
+    if(ctl)ctl.setAttribute('data-zoom',i>0?'on':'off');
+  }
+  function zoomStep(dir){
+    var x=state(), i=ZOOM.indexOf(x.zoom);if(i<0)i=0;
+    var n=Math.min(ZOOM.length-1,Math.max(0,i+dir));if(n===i)return;
+    x.zoom=ZOOM[n];save();zoomSync();fitPage();
+    var msg=n===0?'رجع حجم النص للعادي':'حجم النص '+ar(Math.round(ZOOM[n]*100))+'٪ — A− يرجّعه للعادي';
+    if(typeof toast==='function')toast(msg);
   }
   /* تلوين التجويد متوقف دلوقتي بطلب صاحب المشروع — النص بيتعرض بلون واحد.
      البيانات (TJDATA) والأنماط (style#p90-tajweed) والدالة setTj سايبين زي ما هم،
@@ -5651,7 +5685,7 @@ var MQ=(function(){
     document.body.classList.add('mq-focused');
     var R=root;selected=-1;var initial=jump||last();jump=null;
     var dlm=/[?&]mqp=(\d+)/.exec(location.search); if(dlm){var dp=pNum(dlm[1]); if(dp>=1)initial=dp;}
-    show(initial);
+    show(initial);zoomSync();
     R.addEventListener('click',function(e){
       var t=e.target.closest('[data-mq],[data-mv],[data-mintro],[data-mjump],[data-mremove]');
       if(!t){if(e.target===q('mqOverlay'))close();return;}
@@ -5667,6 +5701,8 @@ var MQ=(function(){
         case 'prev':step(-1);break;
         case 'next':step(1);break;
         case 'tj':setTj(!tjOn);break;
+        case 'zoomIn':zoomStep(1);break;
+        case 'zoomOut':zoomStep(-1);break;
         case 'retry':show(page);break;
         case 'read':noteRead();break;
         case 'mark':if(marked()){remove(page);say('اتشالت العلامة.');}else{state().marks.push(page);save();updateHeader();say('اتحفظت العلامة.');}break;
@@ -10448,7 +10484,7 @@ body.mq-focused{overflow:hidden;padding:0!important}
 body.mq-focused #shell{min-height:0;height:100vh;height:100dvh;border-radius:0;padding:0}
 body.mq-focused #view{height:100%;min-height:0;padding:0}
 body.mq-focused .mqr{box-sizing:border-box;height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:0;padding:0;background:var(--paper)}
-.mqr .mqFocusHead{display:grid;direction:ltr;grid-template-columns:40px minmax(0,1fr) 41px 41px;align-items:center;gap:4px;padding:5px 6px;border-bottom:1px solid var(--line);background:var(--paper)}
+.mqr .mqFocusHead{display:grid;direction:ltr;grid-template-columns:40px minmax(0,1fr) auto 41px 41px;align-items:center;gap:4px;padding:5px 6px;border-bottom:1px solid var(--line);background:var(--paper)}
 .mqr .mqIcon{width:40px;min-height:40px;height:40px;display:grid;place-items:center;border-radius:10px;padding:0;border:0;background:transparent;color:var(--ink)}
 .mqr .mqIcon svg{width:16px;height:16px}.mqr .mqIcon[aria-pressed=true] svg{fill:currentColor;fill-opacity:.35}
 .mqr .mqPlace{display:flex;min-width:0;align-items:center;border-radius:9px;border:1px solid var(--line);background:var(--card);overflow:hidden}
@@ -10464,7 +10500,13 @@ body.mq-focused .mqr .mqVerses{font-size:clamp(24px,6.35vw,34px);line-height:1.8
 .mqr .mqFocusActions{display:flex;align-items:center;gap:3px;direction:rtl}.mqr .mqFocusActions .mqIcon{background:var(--card);border:1px solid var(--line);width:39px;height:39px;min-height:39px}.mqr #mqRead{font-size:11px;padding:0 8px;min-height:39px;white-space:nowrap}
 .mqr .mqFocusFoot #mqToggle{width:47px;height:47px;min-height:47px;display:grid;place-items:center;padding:0;flex:none;border:0;color:white;border-radius:50%;background:#0B6B53}.mqr .mqFocusFoot #mqToggle.on{background:#0B6B53}.mqr #mqGlyph{font-size:15px}
 .mqr #mqStatus{grid-row:5;margin:0;padding:2px 5px;background:var(--paper)}.mqr .mqCredit{margin:12px 0 0}
-@media(max-width:325px){.mqr .mqFocusHead{grid-template-columns:35px minmax(0,1fr) 35px 35px;gap:2px}.mqr .mqFocusHead>.mqIcon{width:35px}.mqr .mqFocusActions .mqIcon{width:34px}}
+@media(max-width:325px){.mqr .mqFocusHead{grid-template-columns:35px minmax(0,1fr) auto 35px 35px;gap:2px}.mqr .mqFocusHead>.mqIcon{width:35px}.mqr .mqFocusActions .mqIcon{width:34px}}
+.mqr .mqZoomCtl{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+.mqr .mqZoomCtl[data-zoom="on"]{border-color:var(--mq-accent)}
+.mqr .mqZoomBtn{width:31px;min-height:38px;height:38px;padding:0;border:0;background:transparent;color:var(--ink);font:700 13px/1 system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+.mqr .mqZoomBtn+.mqZoomBtn{border-inline-start:1px solid var(--line)}
+.mqr .mqZoomCtl[data-zoom="on"] .mqZoomBtn{color:var(--mq-accent)}
+.mqr .mqZoomBtn:disabled{opacity:.34}
 </style>
 <style id="p90-appearance-polish">
 #p90DarkRow{margin:8px 18px 2px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px}
@@ -10861,6 +10903,12 @@ html.dark .mqr .mqDock .mqDockTab{background:#13231D;color:#CFE9DE}
 .mqr .mqDock button.done{color:#8FF0CE}
 html.dark .mqr .mqDock{background:#13231D;border-top:1px solid var(--line)}
 .mqr .mqFocusFoot [data-mq="prev"],.mqr .mqFocusFoot [data-mq="next"],.mqr .mqFocusFoot [data-mq="tafsir"],.mqr .mqFocusFoot #mqRead,.mqr .mqFocusFoot #mqToggle{display:none!important}
+.mqPage.mqZoom{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin}
+/* عمود الشبكة يتثبت على عرض الشاشة، عشان لما النص يتكبّر ويطلع سكرول مايضيّقش الصفحة */
+body.mq-focused .mqr{grid-template-columns:minmax(0,1fr)}
+body.mq-focused .mqr .mqPage.mqZoom{overflow-y:auto;overflow-x:hidden;touch-action:pan-y pinch-zoom;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+body.mq-focused .mqr .mqPage.mqZoom .mqFit{padding-bottom:1.1em}
+@media(max-width:340px){.mqr .mqZoomBtn{width:27px;min-height:34px;height:34px;font-size:12px}.mqr .mqWhere small{font-size:9px}}
 </style>
 </body>
 </html>
