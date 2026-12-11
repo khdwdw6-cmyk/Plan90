@@ -7374,19 +7374,19 @@ var P90_MC = 0;
     var v = ADM.vers ? ADM.vers[id] : null;
     if (!v) return '<span class="adm-ver unk">مش معروف</span>';
     if (v.kind === 'web') return '<span class="adm-ver unk">متصفح</span>';
-    if (v.code == null) return '<span class="adm-ver old">قديم</span>';
+    if (v.code == null) return '<span class="adm-ver unk">مبعتش نسخته</span>';
     var nm = v.name ? esc(v.name) : ar(v.code);
     if (LATEST && v.code < LATEST.code) return '<span class="adm-ver old">' + nm + ' \u26a0</span>';
     if (LATEST) return '<span class="adm-ver ok">' + nm + ' \u2713</span>';
     return '<span class="adm-ver">' + nm + '</span>';
   }
   function verLine(rows) {
-    var ok = 0, old = 0, unk = 0, web = 0;
+    var ok = 0, old = 0, unk = 0, web = 0, nosent = 0;
     rows.forEach(function (s) {
       var v = ADM.vers ? ADM.vers[s.id] : null;
       if (!v) { unk++; return; }
       if (v.kind === 'web') { web++; return; }
-      if (v.code == null) { old++; return; }
+      if (v.code == null) { nosent++; return; }
       if (!LATEST) { unk++; return; }
       if (v.code < LATEST.code) old++; else ok++;
     });
@@ -7394,7 +7394,8 @@ var P90_MC = 0;
     if (LATEST) {
       parts.push(ar(ok) + ' على ' + esc(LATEST.name || ar(LATEST.code)));
       if (old) parts.push(ar(old) + ' متأخر');
-    } else if (old) parts.push(ar(old) + ' قديم');
+    } else if (old) parts.push(ar(old) + ' على نسخة أقدم');
+    if (nosent) parts.push(ar(nosent) + ' مبعتوش نسختهم');
     if (unk) parts.push(ar(unk) + ' مش معروف');
     if (web) parts.push(ar(web) + ' متصفح');
     if (!parts.length) return '';
