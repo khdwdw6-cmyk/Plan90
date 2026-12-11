@@ -6065,7 +6065,7 @@ var MQ=(function(){
     S.tab=from.tab;S.dayView=from.day;S.set=false;render();window.scrollTo(0,from.scroll);
   }
   function nav() {
-    var tabs = [['today', 'النهاردة', I.sun], ['motivation', 'التحفيز', I.spark], ['plan', 'الجدول', I.cal], ['adhkar', 'الأذكار', I.book], ['sira', 'السيرة', I.sira], ['hadith', 'الأحاديث', window.P90_HD_ICON], ['skills', 'المهارات', I.grid], ['feed', 'المجتمع', I.people], ['quran', 'المصحف', QICON], ['me', 'تقدّمي', I.chart], ['guide', 'الدليل', GUIDE_ICON]];
+    var tabs = [['today', 'النهاردة', I.sun], ['motivation', 'التحفيز', I.spark], ['plan', 'الجدول', I.cal], ['adhkar', 'الأذكار', I.book], ['sira', 'السيرة', I.sira], ['hadith', 'الأحاديث', window.P90_HD_ICON], ['skills', 'المهارات', I.grid], ['feed', 'المجتمع', I.people], ['quran', 'المصحف', QICON], ['me', 'تقدّمي', I.chart], ['guide', 'الدليل', GUIDE_ICON], ['workout', 'التمرين', I.dumbbell]];
     var pendN = (typeof pendingDays === 'function') ? pendingDays().length : 0;
     tabbar.innerHTML = tabs.map(function (t) {
       var badge = (t[0] === 'motivation' && pendN > 1) ? '<i class="tbadge">' + ar(pendN) + '</i>' : '';
@@ -6300,7 +6300,7 @@ var MQ=(function(){
   function taskRow(s, b) {
     if (ZG_KEYS[b.k]) return zkRow(s, b);
     var on = isDone(s, b.k), extra = '';
-    if (b.k === 'exercise') extra = '<a href="#workout" style="color:var(--gold);font-size:11.5px;text-decoration:none">افتح التمرين ↗</a>';
+    if (b.k === 'exercise') extra = '<a href="#workout" data-goto="workout" style="color:var(--gold);font-size:11.5px;text-decoration:none">افتح التمرين ↗</a>';
     if (b.k === 'lesson') extra = '<a href="' + COURSE + '" target="_blank" rel="noopener" style="color:var(--gold);font-size:11.5px;text-decoration:none">الدورة ↗</a>';
     if (b.k === 'lesson' && course2Active(s)) extra += ' <a href="' + COURSE2 + '" target="_blank" rel="noopener" style="color:var(--gold);font-size:11.5px;text-decoration:none">عالسكة ↗</a>';
     if (b.k === 'skill') extra = '<a href="#skills" data-goto="skills" style="color:var(--gold);font-size:11.5px;text-decoration:none">اختار مهارة ↗</a>';
@@ -6608,7 +6608,6 @@ var MQ=(function(){
       '<button class="rowlink" data-exams="1"><span class="ico">' + I.cal + '</span><span class="tx"><b>مواعيد امتحاناتك</b><small>' + examsStatus() + '</small></span><span class="go">' + I.back + '</span></button>' +
       '</div></div>' +
       '<div class="sec"><div class="sec-head"><h2>مصادر</h2></div><div class="list">' +
-      '<a class="rowlink" href="#workout"><span class="ico">' + I.dumbbell + '</span><span class="tx"><b>التمرين</b><small>تمرين من غير أدوات</small></span><span class="go">' + I.back + '</span></a>' +
       '<a class="rowlink" href="' + COURSE + '" target="_blank" rel="noopener"><span class="ico">' + I.spark + '</span><span class="tx"><b>دورة الاستعداد لرمضان</b><small>الشيخ أمجد سمير</small></span><span class="go">' + I.out + '</span></a>' +
       '<a class="rowlink" href="' + COURSE2 + '" target="_blank" rel="noopener"><span class="ico">' + C2_ICO + '</span><span class="tx"><b>دورة الاستعداد لرمضان — عالسكة</b><small>' + course2Label() + (course2Active(t) ? ' · شغّالة دلوقتي' : '') + '</small></span><span class="go">' + I.out + '</span></a>' +
       '<a class="rowlink" href="' + appLink(PKG_IQRA, IQRA) + '" target="_blank" rel="noopener"><span class="ico">' + I.book + '</span><span class="tx"><b>تطبيق القرآن</b><small>حفظ ومراجعة</small></span><span class="go">' + I.out + '</span></a>' +
@@ -7191,7 +7190,8 @@ var MQ=(function(){
   function bind() {
     bindOrder();
     Array.prototype.forEach.call(view.querySelectorAll('.task[data-k]'), function (b) {
-      b.addEventListener('click', function () {
+      b.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('[data-goto]')) return;
         toggle(b.dataset.d, b.dataset.k);
         var wasOn = b.getAttribute('aria-pressed') === 'true';
         b.setAttribute('aria-pressed', wasOn ? 'false' : 'true');
