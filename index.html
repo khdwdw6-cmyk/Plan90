@@ -4420,18 +4420,37 @@ var PrayerCalc = (function () {
   }
 
   /* ==================== بناء يوم كامل على مواقيت الصلاة الفعلية ====================
-     كل يوم بيتبني من مواقيت الصلاة بتاعته (فجر/شروق/ظهر/عصر/مغرب/عشاء) مش من
-     ساعات ثابتة: الصلوات بتتحط في وقتها، وأي نشاط بين صلاتين بيتقصّر لحد الصلاة
-     اللي بعده، فمفيش بلوك دراسة بيعدّي على وقت صلاة.
-     الجمعة: الظهر بلوك ساعة (خطبة وصلاة).
-     رمضان: السحور قبل الفجر، الفطار مع المغرب، والتراويح بلوك لوحده بعد العشاء. */
+     اليوم بيتبني من مواقيت الصلاة بتاعته، وبداية اليوم حسب نوعه:
+     يوم مدرسة ٥:٣٠، الجمعة ٩:٠٠، يوم إجازة ١٠:٠٠.
+     اللي قبل البداية (فجر/سحور/شروق/نوم بعد الفجر) مش جزء من اليوم؛ الفجر بس
+     بيتصلى أول ما يصحى لو أذانه جه قبل البداية بشوية.
+     الصلوات اللي بعد البداية بتفضل في مواعيدها، والدراسة والمذاكرة والتمرين
+     بيتوزعوا بعد البداية. المدرسة زي ما هي ٧:٠٠.
+     رمضان: السحور قبل الفجر، الفطار مع المغرب، والتراويح بعد العشاء. */
   function build(dateISO, p, meta) {
     var dow = new Date(dateISO + 'T12:00:00').getDay(); // 0=Sun .. 5=Fri 6=Sat
     var phase = meta.phase, type = meta.type;
+    if (meta.holiday && type === 'school') type = 'free';
     var F = p.fajr, SR = p.sunrise || (p.dhuhr - 82), DH = p.dhuhr, AS = p.asr, MG = p.maghrib, IS = p.isha;
     var fasting = !!meta.fasting;
     var mgLabel = fasting ? 'المغرب (الإفطار)' : 'المغرب';
     var L = [], tRef = 0, t = 0;
+
+    /* وقت بداية اليوم */
+    var START = (type === 'school' || type === 'exam') ? T(5, 30) : T(10, 0);
+    if (dow === 5 && type !== 'exam') START = T(9, 0);
+    if (meta.holiday) START = T(10, 0);
+
+    /* ورد القرآن حسب المرحلة */
+    var QURAN = phase === 'rajab'
+      ? { k: 'quran20', l: 'قرآن ٢٠ صفحة', d: 45 }
+      : (phase === 'shaban' || phase === 'ramadan')
+        ? { k: 'quran30', l: 'قرآن ٣٠ صفحة', d: 70 }
+        : { k: 'quran10', l: 'قرآن ١٠ صفحات', d: 25 };
+
+    /* في يوم صيام مفيش فطار ولا غدا في النهار — بيتحولوا لراحة */
+    var LUNCH = fasting ? { k: 'rest1', l: 'راحة', d: 45, a: false } : { k: 'lunch', l: 'غدا وراحة', d: 45, a: false };
+    var BFAST = fasting ? null : { k: 'breakfast', l: 'فطار', d: 30, a: false };
 
     function push(k, label, st, dur, act, note) {
       var b = B(k, label, st, dur, act === false ? false : true, note || null);
@@ -4443,9 +4462,10 @@ var PrayerCalc = (function () {
       var st = Math.max(at, tRef);
       return push(k, label, st, dur, false, note);
     }
-    /* بيملأ من from لـ end بقائمة أنشطة، وبيقصّر آخر نشاط لو المساحة أقل،
-       ولو فضل وقت بيحط «براح» — عمره ما بيعدّي end (وقت الصلاة اللي بعده) */
+    /* بيملأ من from لـ to بقائمة أنشطة، وبيقصّر آخر نشاط لو المساحة أقل،
+       ولو فضل وقت بيحط «براح» — عمره ما بيعدّي to (وقت الصلاة اللي بعده) */
     function fill(from, to, items) {
+      if (to <= from) return from;
       var x = from;
       for (var i = 0; i < items.length && x < to; i++) {
         var it = items[i], room = to - x;
@@ -4469,74 +4489,95 @@ var PrayerCalc = (function () {
         pray('dhuhr', 'الظهر (في المدرسة)', DH, 10);
         var back = noon - (DH + 10);
         if (back > 0) push('school', 'المدرسة (بعد الظهر)', DH + 10, back);
-        return noon;
+        return Math.max(noon, tRef);
       }
       if (noon > start) push('school', 'المدرسة', start, noon - start);
       fill(noon, DH, []);
       pray('dhuhr', 'الظهر', DH, 10);
-      return DH + 10;
+      return Math.max(DH + 10, tRef);
     }
 
-    /* ---------- يوم امتحان ---------- */
+    /* ---------- الصباح: من وقت البداية ---------- */
+    if (START + 20 < SR) {
+      push('wake', 'الصحيان', START, null, false);
+      var afterF;
+      if (F - START >= 5) {
+        var w0 = Math.max(START, F - 20);
+        if (F - w0 >= 5) push('wudu', 'وضوء وقيام', w0, F - w0);
+        pray('fajr', 'الفجر', F, 10);
+        afterF = F + 10;
+      } else {
+        /* أذان الفجر جه قبل البداية بشوية: بيصلي أول ما يصحى */
+        push('wudu', 'وضوء وصلاة الفجر', START, 20);
+        afterF = START + 20;
+      }
+      push('adhkar_pm', 'أذكار الصباح', afterF, 15);
+      t = fill(afterF + 15, SR, [{ k: QURAN.k, l: QURAN.l, d: QURAN.d }]);
+      /* يوم المدرسة بيبدأ ٧:٠٠ بالظبط، فبلوك الشروق بيتقصّر (أو يتشال لو الشروق جه ٧:٠٠) */
+      var srEnd = SR + 10;
+      if (type === 'school') srEnd = Math.min(srEnd, T(7, 0));
+      if (srEnd > SR) { push('sunrise', 'الشروق', SR, srEnd - SR, false); t = srEnd; }
+    } else {
+      /* البداية بعد الشروق (جمعة/إجازة): مفيش فجر ولا شروق في اليوم */
+      push('wake', 'الصحيان', START, null, false);
+      push('adhkar_pm', 'أذكار الصباح', START, 15);
+      t = START + 15;
+    }
+
+    /* ---------- وسط اليوم ---------- */
     if (type === 'exam') {
-      push('wake', 'الصحيان', F - 25, null, false);
-      push('wudu', 'وضوء وقيام', F - 25, 25);
-      pray('fajr', 'الفجر', F, 10);
-      push('adhkar_pm', 'أذكار الصباح', F + 10, 15);
-      t = fill(F + 25, SR, [{ k: 'quran10', l: 'قرآن ١٠ صفحات', d: 25 }]);
-      push('sunrise', 'الشروق', SR, 10, false);
-      t = fill(SR + 10, T(9, 0), [{ k: 'revision', l: 'مراجعة للامتحان', d: Math.max(30, T(9, 0) - (SR + 10)) }]);
+      t = fill(t, T(9, 0), [{ k: 'revision', l: 'مراجعة للامتحان', d: Math.max(30, T(9, 0) - t) }]);
       push('exam', 'الامتحان', T(9, 0), 240);
       t = T(13, 0);
       if (DH < t) pray('dhuhr', 'الظهر (بعد الامتحان)', t, 10, 'الظهر جه في وقت الامتحان');
       else { fill(t, DH, []); pray('dhuhr', 'الظهر', DH, 10); }
-      t = Math.max(tRef, t);
-      fill(t, AS, [{ k: 'lunch', l: 'غدا وراحة', d: 60, a: false }, { k: 'rest1', l: 'راحة', d: 30, a: false }]);
-      pray('asr', 'العصر', AS, 10);
-      push('adhkar_ev', 'أذكار المساء', AS + 10, 10);
-      t = fill(AS + 20, MG, [{ k: 'study1', l: 'مذاكرة', d: MG - (AS + 20) }]);
-      pray('maghrib', mgLabel, MG, 10);
-      t = fill(MG + 10, IS, [{ k: 'study2', l: 'مذاكرة', d: IS - (MG + 10) }]);
-      pray('isha', 'العشاء', IS, 10);
-      t = fill(IS + 10, T(21, 0), [{ k: 'study3', l: 'مذاكرة', d: T(21, 0) - (IS + 10) }]);
-      fill(t, T(22, 50), [{ k: 'rest2', l: 'راحة', d: T(22, 50) - t, a: false }]);
-      push('adhkar_sleep', 'أذكار النوم', T(22, 50), 10);
-      push('sleep', 'النوم', T(23, 0), null, false);
-      return finish(L);
+      fill(Math.max(tRef, t), AS, [LUNCH, { k: 'rest1', l: 'راحة', d: 30, a: false }]);
+    } else if (type === 'school') {
+      t = schoolPart(t);
+      fill(t, AS, [LUNCH,
+        { k: 'homework', l: 'واجب', d: 60 },
+        { k: 'exercise', l: 'تمرين', d: 60 },
+        BFAST
+      ].filter(function (x) { return !!x; }));
+    } else if (type === 'friday') {
+      fill(t, DH, [
+        { k: 'lesson', l: 'درس الشيخ أمجد سمير', d: 60 },
+        { k: QURAN.k, l: QURAN.l, d: QURAN.d },
+        { k: 'break', l: 'براح', d: 30, a: false },
+        { k: 'exercise', l: 'تمرين', d: 60 },
+        BFAST,
+        { k: 'homework', l: 'واجب', d: 60 }
+      ].filter(function (x) { return !!x; }));
+      pray('dhuhr', 'الجمعة — خطبة وصلاة', DH, 60);
+      fill(DH + 60, AS, [LUNCH, { k: 'study1', l: 'مذاكرة', d: 60 }, { k: 'rest1', l: 'راحة', d: 30, a: false }]);
+    } else if (type === 'eid') {
+      pray('eid_prayer', 'صلاة العيد', Math.max(SR + 20, t), 60);
+      t = tRef;
+      push('breakfast', 'فطار العيد', t, 45, false);
+      t += 45;
+      fill(t, DH, [{ k: 'family', l: 'زيارة الأهل', d: DH - t }]);
+      pray('dhuhr', 'الظهر', DH, 10);
+      fill(DH + 10, AS, [{ k: 'rest1', l: 'راحة', d: AS - DH - 10, a: false }]);
+    } else {
+      var jf = dow === 5; /* شعبان: يوم الإجازة اللي هو جمعة */
+      fill(t, DH, [
+        { k: QURAN.k, l: QURAN.l, d: QURAN.d },
+        BFAST,
+        { k: 'exercise', l: 'تمرين', d: 60 },
+        { k: 'break', l: 'براح', d: 30, a: false },
+        { k: 'homework', l: 'واجب', d: 60 },
+        { k: 'skill', l: 'تعلم مهارة جديدة', d: 120 }
+      ].filter(function (x) { return !!x; }));
+      pray('dhuhr', jf ? 'الجمعة — خطبة وصلاة' : 'الظهر', DH, jf ? 60 : 10);
+      fill(DH + (jf ? 60 : 10), AS, [LUNCH, { k: 'study1', l: 'مذاكرة', d: 60 }, { k: 'rest1', l: 'راحة', d: 30, a: false }]);
     }
 
-    /* ---------- رمضان ---------- */
+    /* ---------- العصر → المغرب → العشاء → النوم ---------- */
+    pray('asr', 'العصر', AS, 10);
+    push('adhkar_ev', 'أذكار المساء', AS + 10, 10);
+    fill(AS + 20, MG, [{ k: 'study1', l: 'مذاكرة', d: MG - (AS + 20) }]);
+    pray('maghrib', mgLabel, MG, 10);
     if (phase === 'ramadan') {
-      push('wake', 'الصحيان', F - 60, null, false);
-      push('suhoor', 'السحور', F - 60, 45, false);
-      push('wudu', 'وضوء ودعاء', F - 15, 15);
-      pray('fajr', 'الفجر', F, 10);
-      push('adhkar_pm', 'أذكار الصباح', F + 10, 15);
-      t = fill(F + 25, SR, [{ k: 'quran10', l: 'قرآن ١٠ صفحات', d: 25 }]);
-      push('sunrise', 'الشروق', SR, 10, false);
-      t = SR + 10;
-      if (type === 'school') {
-        t = schoolPart(t);
-      } else if (type === 'friday') {
-        if (t < T(7, 0)) push('break', 'براح', t, T(7, 0) - t, false);
-        push('lesson', 'درس الشيخ أمجد سمير', T(7, 0), 60);
-        t = fill(T(8, 0), DH, [{ k: 'quran30', l: 'قرآن ٣٠ صفحة', d: 70 }]);
-        pray('dhuhr', 'الجمعة — خطبة وصلاة', DH, 60);
-        t = DH + 60;
-      } else {
-        t = fill(t, DH, [{ k: 'quran30', l: 'قرآن ٣٠ صفحة', d: 70 }, { k: 'exercise', l: 'تمرين', d: 60 }]);
-        pray('dhuhr', 'الظهر', DH, 10);
-        t = DH + 10;
-      }
-      fill(t, AS, [
-        { k: 'lunch', l: 'غدا وراحة', d: 45, a: false },
-        { k: 'rest1', l: 'راحة', d: 30, a: false },
-        { k: 'quran10', l: 'قرآن ١٠ صفحات', d: 25 }
-      ]);
-      pray('asr', 'العصر', AS, 10);
-      push('adhkar_ev', 'أذكار المساء', AS + 10, 10);
-      fill(AS + 20, MG, [{ k: 'study1', l: 'مذاكرة', d: MG - (AS + 20) }]);
-      pray('maghrib', mgLabel, MG, 10);
       var iftar = Math.min(45, Math.max(20, IS - (MG + 10)));
       push('iftar', 'الإفطار', MG + 10, iftar, false);
       fill(MG + 10 + iftar, IS, [{ k: 'rest_isha', l: 'راحة لحد العشاء', d: 30, a: false }]);
@@ -4548,66 +4589,6 @@ var PrayerCalc = (function () {
       push('sleep', 'النوم', T(23, 30), null, false);
       return finish(L);
     }
-
-    /* ---------- باقي الأيام: اليوم بيبدأ من الفجر ---------- */
-    var q = phase === 'shaban'
-      ? { k: 'quran30', l: 'قرآن ٣٠ صفحة', d: 70 }
-      : (phase === 'rajab' ? { k: 'quran20', l: 'قرآن ٢٠ صفحة', d: 45 } : { k: 'quran10', l: 'قرآن ١٠ صفحات', d: 25 });
-    push('wake', 'الصحيان', F - 25, null, false);
-    push('wudu', 'وضوء وقيام', F - 25, 25);
-    pray('fajr', 'الفجر', F, 10);
-    push('adhkar_pm', 'أذكار الصباح', F + 10, 15);
-    t = fill(F + 25, SR, [{ k: q.k, l: q.l, d: q.d }]);
-    push('sunrise', 'الشروق', SR, 10, false);
-    t = SR + 10;
-
-    if (type === 'school') {
-      t = schoolPart(t);
-      fill(t, AS, [
-        { k: 'lunch', l: 'غدا وراحة', d: 45, a: false },
-        { k: 'homework', l: 'واجب', d: 60 },
-        { k: 'exercise', l: 'تمرين', d: 60 },
-        { k: 'breakfast', l: 'فطار', d: 30, a: false }
-      ]);
-    } else if (type === 'friday') {
-      if (t < T(10, 0)) { push('rest_after_fajr', 'نوم بعد الفجر', t, T(10, 0) - t, false); t = T(10, 0); }
-      fill(t, DH - 60, [
-        { k: 'lesson', l: 'درس الشيخ أمجد سمير', d: 60 },
-        { k: 'break', l: 'براح', d: 30, a: false },
-        { k: q.k, l: q.l, d: q.d },
-        { k: 'exercise', l: 'تمرين', d: 60 },
-        { k: 'breakfast', l: 'فطار', d: 30, a: false },
-        { k: 'homework', l: 'واجب', d: 60 }
-      ]);
-      pray('dhuhr', 'الجمعة — خطبة وصلاة', DH, 60);
-      fill(DH + 60, AS, [{ k: 'lunch', l: 'غدا وراحة', d: 45, a: false }, { k: 'rest1', l: 'راحة', d: 30, a: false }]);
-    } else if (type === 'eid') {
-      pray('eid_prayer', 'صلاة العيد', Math.max(SR + 20, t), 60);
-      t = tRef;
-      push('breakfast', 'فطار العيد', t, 45, false);
-      t += 45;
-      fill(t, DH, [{ k: 'family', l: 'زيارة الأهل', d: DH - t }]);
-      pray('dhuhr', 'الظهر', DH, 10);
-      fill(DH + 10, AS, [{ k: 'rest1', l: 'راحة', d: AS - DH - 10, a: false }]);
-    } else {
-      if (t < T(10, 0)) { push('rest_after_fajr', 'نوم بعد الفجر', t, T(10, 0) - t, false); t = T(10, 0); }
-      fill(t, DH - (dow === 5 ? 60 : 0), [
-        { k: q.k, l: q.l, d: q.d },
-        { k: 'break', l: 'براح', d: 30, a: false },
-        { k: 'exercise', l: 'تمرين', d: 60 },
-        { k: 'breakfast', l: 'فطار', d: 30, a: false },
-        { k: 'homework', l: 'واجب', d: 60 },
-        { k: 'skill', l: 'تعلم مهارة جديدة', d: 120 }
-      ]);
-      pray('dhuhr', dow === 5 ? 'الجمعة — خطبة وصلاة' : 'الظهر', DH, dow === 5 ? 60 : 10);
-      fill(DH + (dow === 5 ? 60 : 10), AS, [{ k: 'rest1', l: 'راحة', d: AS - DH - (dow === 5 ? 60 : 10), a: false }]);
-    }
-
-    /* ---------- العصر → المغرب → العشاء → النوم ---------- */
-    pray('asr', 'العصر', AS, 10);
-    push('adhkar_ev', 'أذكار المساء', AS + 10, 10);
-    fill(AS + 20, MG, [{ k: 'study1', l: 'مذاكرة', d: MG - (AS + 20) }]);
-    pray('maghrib', mgLabel, MG, 10);
     fill(MG + 10, IS, [{ k: 'study2', l: 'مذاكرة', d: IS - (MG + 10) }]);
     pray('isha', 'العشاء', IS, 10);
     t = fill(IS + 10, T(21, 0), [{ k: 'study3', l: 'مذاكرة', d: T(21, 0) - (IS + 10) }]);
@@ -5565,7 +5546,7 @@ var MQ=(function(){
   function blocksOf(s, raw) {
     var p = prayer(s), m = meta(s);
     if (!p || !m) return [];
-    var list = applySlots(E.build(s, p, { phase: m.phase, type: m.type, fasting: m.fasting }), slotsFor(s));
+    var list = applySlots(E.build(s, p, { phase: m.phase, type: m.type, fasting: m.fasting, holiday: isHoliday(s) }), slotsFor(s));
     var exn = examNamesOn(s);
     if (exn.length) {
       for (var q = 0; q < list.length; q++) {
@@ -6130,6 +6111,13 @@ var MQ=(function(){
     return h;
   }
 
+  /* الوقت بيتعرض جوه حاوية LTR معزولة، عشان الترتيب اللي المستخدم شايفه
+     يبقى دايمًا البداية ثم النهاية (بدون ما الـbidi يقلبهم) */
+  function tRange(a, e) {
+    var one = function (m) { return '<span dir="ltr" style="unicode-bidi:isolate">' + fmt(m) + '</span>'; };
+    if (e == null || e <= a) return '<span dir="ltr" style="unicode-bidi:isolate;display:inline-block">' + fmt(a) + '</span>';
+    return '<span dir="ltr" style="unicode-bidi:isolate;display:inline-block">' + one(a) + ' – ' + one(e) + '</span>';
+  }
   function taskRow(s, b) {
     if (ZG_KEYS[b.k]) return zkRow(s, b);
     var on = isDone(s, b.k), extra = '';
@@ -6138,14 +6126,14 @@ var MQ=(function(){
     if (b.k === 'lesson' && course2Active(s)) extra += ' <a href="' + COURSE2 + '" target="_blank" rel="noopener" style="color:var(--gold);font-size:11.5px;text-decoration:none">عالسكة ↗</a>';
     if (b.k === 'skill') extra = '<a href="#skills" data-goto="skills" style="color:var(--gold);font-size:11.5px;text-decoration:none">اختار مهارة ↗</a>';
     if (b.k === 'fixed') return '<div class="task marker fixed"><span class="pray">' + I.cal + '</span>' +
-      '<div class="body"><div class="t">' + b.label + '</div><div class="s">موعد ثابت · ' + fmt(b.s) + ' – ' + fmt(b.e) + '</div></div></div>';
+      '<div class="body"><div class="t">' + b.label + '</div><div class="s">موعد ثابت · ' + tRange(b.s, b.e) + '</div></div></div>';
     if (!b.act) {
       var ic = b.k === 'sleep' ? I.moon : I.dot;
       return '<div class="task marker"' + (b._t ? ' data-tok="' + b._t + '" data-seg="' + b._g + '" data-day="' + s + '"' : '') + '>' +
         '<span class="pray">' + ic + '</span><div class="body"><div class="t">' + b.label + '</div></div>' +
-        '<span class="s">' + fmt(b.s) + (b.e != null && b.e > b.s ? ' – ' + fmt(b.e) : '') + '</span></div>';
+        '<span class="s">' + tRange(b.s, b.e) + '</span></div>';
     }
-    var range = b.sub ? 'جلسة مراجعة قبل الامتحان' : (b.e ? fmt(b.s) + ' – ' + fmt(b.e) : fmt(b.s));
+    var range = b.sub ? 'جلسة مراجعة قبل الامتحان' : tRange(b.s, b.e);
     var grip = b._t ? '<span class="grip" data-grip="1">' + GRIP_ICO + '</span>' : '';
     var task='<button class="task" data-k="' + b.k + '" data-d="' + s + '"' +
       (b._t ? ' data-tok="' + b._t + '" data-seg="' + b._g + '"' : '') + ' aria-pressed="' + on + '">' +
@@ -6783,7 +6771,7 @@ var MQ=(function(){
 
   function zkRow(s, b) {
     var g = ZG_KEYS[b.k], on = isDone(s, b.k), pr = zgroupProgress(s, g);
-    var range = b.e ? fmt(b.s) + ' – ' + fmt(b.e) : fmt(b.s);
+    var range = tRange(b.s, b.e);
     var sub = range + ' · ' + ar(pr.done) + ' من ' + ar(pr.total) + ' · افتح العدّاد';
     return '<div class="task zkrow"' + (b._t ? ' data-tok="' + b._t + '" data-seg="' + b._g + '" data-day="' + s + '"' : '') + '>' +
       '<button class="box" data-zbox="1" data-k="' + b.k + '" data-d="' + s + '" aria-pressed="' + on + '" aria-label="تم">' + I.check + '</button>' +
