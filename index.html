@@ -8789,8 +8789,7 @@ var MQ=(function(){
   function fdReady() { return Sync.on() && !!db.token; }
 
   function fdFeedBody() {
-    return '<div class="qz-rk-bar"><button type="button" class="btn ghost qz-rk-btn" data-fd="rank" aria-expanded="' + (FD.rank ? 'true' : 'false') + '">' + I.trophy + 'ترتيب النقاط<small class="qz-rk-hint">أسئلة اليوم</small></button></div>' +
-      '<div id="qz-rk-slot">' + (FD.rank ? qzRankInner() : '') + '</div>' +
+    return '<div id="qz-rk-slot">' + qzRankCard() + '</div>' +
       qzBoard() + '<div class="fd-comp" id="fd-comp">' + fdCompInner() + '</div>' +
       '<div id="fd-list"></div><div id="fd-foot"></div>';
   }
@@ -8829,7 +8828,7 @@ var MQ=(function(){
   function fdBind() {
     if (!fdReady()) return;
     if (QZ.screen === 'q' || QZ.screen === 'ready' || QZ.screen === 'res' || QZ.screen === 'lost') return;
-    if (FD.sub === 'feed') { bindFeed(); qzLoadTop(); }
+    if (FD.sub === 'feed') { bindFeed(); qzLoadTop(); qzLoadRank(); }
     else qzBind();
   }
   function fdPaint() {
@@ -9164,7 +9163,6 @@ var MQ=(function(){
     else if (a === 'unlock') { FD.unlock = true; fdRenderList(); var pe = document.getElementById('fd-pin'); if (pe) pe.focus(); }
     else if (a === 'pinok') fdUnlockPin();
     else if (a === 'lock') { FD.pin = ''; FD.off = false; FD.unlock = false; fdRefreshComp(); fdRenderList(); }
-    else if (a === 'rank') qzToggleRank();
   });
   view.addEventListener('change', function (e) {
     var t = e.target; if (S.tab !== 'feed' || !t) return;
@@ -9211,53 +9209,36 @@ var MQ=(function(){
   function qzLoadTop(force) {
     if (!fdReady() || (QZ.top && !force && Date.now() - (QZ.topAt || 0) < 60000)) return;
     qzRpc('quiz_top3').then(function (r) {
-      QZ.top = r.status === 'ok' ? (r.top || []) : null; QZ.topAt = Date.now();
+      QZ.top = r.status === 'ok' ? (r.top || []) : []; QZ.topAt = Date.now();
       var el = document.getElementById('qz-board-slot'); if (el) el.innerHTML = qzBoardInner();
-    }).catch(function () {});
+    }).catch(function () { QZ.top = []; var el = document.getElementById('qz-board-slot'); if (el) el.innerHTML = qzBoardInner(); });
   }
-  function qzBoardInner() {
-    var t = QZ.top; if (!t || !t.length) return '';
-    return '<div class="qz-board"><h3>' + I.trophy + 'المتصدّرون</h3>' + t.map(function (r, i) {
+  /* كروت المتصدّرين — كارت للنهاردة (نقاط أسئلة اليوم) وكارت للخطة كاملة (تراكمي).
+     الاسم المسجّل بس؛ الاستعلام مش بيرجّع تليفون ولا إيميل. */
+  var qzRk = { at: 0, data: null };
+  function qzCard(title, rows) {
+    var h = '<div class="qz-board"><h3>' + I.trophy + esc(title) + '</h3>';
+    if (rows === null) return h + '<div class="fd-sk"></div></div>';
+    if (!rows.length) return h + '<div class="qz-none">لسه محدش سجّل نقاط</div></div>';
+    return h + rows.map(function (r, i) {
       return '<div class="qz-row r' + (i + 1) + '"><span class="qz-rank">' + ar(i + 1) + '</span>' + fdAv(r.name, r.avatar, false, true) +
         '<span class="nm">' + esc(r.name) + '</span><span class="pt">' + ar(r.points) + ' نقطة</span></div>';
     }).join('') + '</div>';
   }
+  function qzBoardInner() { return qzCard('متصدّرون الخطة كاملة', QZ.top); }
   function qzBoard() { return '<div id="qz-board-slot">' + qzBoardInner() + '</div>'; }
-
-  /* ترتيب النقاط: أعلى ٣ في أسئلة اليوم الحالي بس (مش تراكمي) — الاسم المسجّل فقط. */
-  var qzRk = { at: 0, data: null, err: '' };
-  function qzRankInner() {
-    var h = '<div class="qz-rk"><div class="qz-rk-hd"><b>ترتيب النقاط</b><small>أسئلة اليوم · أعلى ٣</small></div>';
-    if (qzRk.err) return h + '<div class="fd-note">' + esc(qzRk.err) + '</div></div>';
-    if (qzRk.data === null) return h + '<div class="fd-sk"></div></div>';
-    if (!qzRk.data.length) return h + '<div class="fd-note">لسه محدش جاوب أسئلة النهاردة. كن أول واحد 🌙</div></div>';
-    h += qzRk.data.map(function (r, i) {
-      return '<div class="qz-rk-row r' + (i + 1) + '"><span class="qz-rk-n">' + ar(i + 1) + '</span>' +
-        fdAv(r.name, r.avatar, false, true) +
-        '<span class="qz-rk-nm">' + esc(r.name) + '</span>' +
-        '<span class="qz-rk-pt">' + ar(r.points) + ' نقطة</span></div>';
-    }).join('');
-    return h + '</div>';
-  }
+  function qzRankCard() { return qzCard('متصدّرون النهاردة', qzRk.data); }
   function qzRankPaint() {
     var slot = document.getElementById('qz-rk-slot');
-    if (slot && FD.rank) slot.innerHTML = qzRankInner();
+    if (slot) slot.innerHTML = qzRankCard();
   }
-  function qzLoadRank(force) {
-    if (!force && qzRk.at && Date.now() - qzRk.at < 60000) return;
+  function qzLoadRank() {
+    if (qzRk.at && Date.now() - qzRk.at < 60000) return;
     qzRk.at = Date.now();
     qzRpc('quiz_top3_day').then(function (r) {
-      if (r && r.status === 'ok') { qzRk.data = r.top || []; qzRk.err = ''; }
-      else { qzRk.data = null; qzRk.err = 'مش قادرين نجيب الترتيب دلوقتي.'; }
+      qzRk.data = (r && r.status === 'ok') ? (r.top || []) : [];
       qzRankPaint();
-    }).catch(function () { qzRk.data = null; qzRk.err = 'مفيش نت دلوقتي.'; qzRankPaint(); });
-  }
-  function qzToggleRank() {
-    FD.rank = !FD.rank;
-    var btn = document.querySelector('.qz-rk-btn');
-    if (btn) btn.setAttribute('aria-expanded', FD.rank ? 'true' : 'false');
-    if (FD.rank) { qzRk.at = 0; qzLoadRank(true); }
-    qzRankPaint();
+    }).catch(function () { qzRk.data = []; qzRankPaint(); });
   }
 
   function qzLoadState(cb) {
@@ -17434,20 +17415,9 @@ html.dark .mqVerse.mqRs,html.dark .mqVerse.mqRe{border-color:#E2BA6E}
 #====================================================================
 </script>
 <style id="p90-qzrank">
-.qz-rk-bar{padding:2px 18px 10px}
-.qz-rk-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;min-height:42px}
-.qz-rk-btn svg{width:17px;height:17px;flex:none}
-.qz-rk-hint{font-size:11px;color:var(--muted);font-weight:500}
-.qz-rk{margin:0 18px 12px;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:10px 12px;box-shadow:0 10px 24px -22px rgba(4,26,22,.5)}
-.qz-rk-hd{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:4px}
-.qz-rk-hd b{font-size:13.5px}
-.qz-rk-hd small{font-size:11px;color:var(--muted)}
-.qz-rk-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
-.qz-rk-row:first-of-type{border-top:0}
-.qz-rk-n{width:20px;text-align:center;font-weight:800;color:var(--muted);font-size:13px}
-.qz-rk-row.r1 .qz-rk-n{color:#B4832C}
-.qz-rk-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:14px}
-.qz-rk-pt{font-size:12px;color:var(--muted);white-space:nowrap}
+.qz-board .qz-none{padding:10px 2px 4px;font-size:12.5px;color:var(--muted);text-align:center}
+#qz-rk-slot .qz-board{margin-bottom:0}
+#qz-board-slot .qz-board{margin-top:10px}
 </style>
 </body>
 </html>
