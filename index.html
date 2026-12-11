@@ -9385,7 +9385,7 @@ var P90_MC = 0;
     if (QZ.screen === 'lboard') return qzLegBoardHTML();
     if (QZ.screen === 'q') return qzQuestionHTML();
     if (QZ.screen === 'ready' || QZ.screen === 'res' || QZ.screen === 'lost') {
-      return '<div class="sec" style="padding-top:10px"><div class="sec-head"><h2>أسئلة الأساطير</h2></div></div>' + qzScreenHTML();
+      return '<div class="sec" style="padding-top:10px"><div class="sec-head"><h2>' + (QZ.bank === 'legends' ? 'أسئلة الأساطير' : 'أسئلة اليوم') + '</h2></div></div>' + qzScreenHTML();
     }
     return '<div class="sec" style="padding-top:10px"><div class="sec-head"><h2>المجتمع</h2>' +
       (FD.sub === 'feed' ? '<button class="meta" data-fd="refresh" style="color:var(--emerald)">تحديث</button>' : '') + '</div></div>' +
@@ -10061,7 +10061,7 @@ var P90_MC = 0;
     if (r.total != null) h += '<p class="center muted" style="font-size:12.5px;margin:10px 0 0">إجمالي نقطك: ' + ar(r.total) + '</p>';
     var nxt = qzNext(q.day);
     h += '<div class="qz-foot">' + (nxt ? '<button class="btn" data-qz="next">السؤال التالي</button>' : '') +
-      '<button class="btn' + (nxt ? ' ghost' : '') + '" data-qz="back">أسئلة الأساطير</button></div></div>';
+      '<button class="btn' + (nxt ? ' ghost' : '') + '" data-qz="back">' + (QZ.bank === 'legends' ? 'أسئلة الأساطير' : 'أسئلة اليوم') + '</button></div></div>';
     return h;
   }
   function qzNext(day) {
