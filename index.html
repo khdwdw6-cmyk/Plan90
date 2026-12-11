@@ -4497,8 +4497,20 @@ var PrayerCalc = (function () {
       return Math.max(DH + 10, tRef);
     }
 
-    /* ---------- الصباح: من وقت البداية ---------- */
-    if (START + 20 < SR) {
+    /* ---------- الصباح ---------- */
+    if (phase === 'ramadan') {
+      /* رمضان: اليوم بيبدأ من السحور، والفجر في وقته */
+      START = F - 60;
+      push('wake', 'الصحيان', START, null, false);
+      push('suhoor', 'السحور', START, 45, false);
+      push('wudu', 'وضوء ودعاء', F - 15, 15);
+      pray('fajr', 'الفجر', F, 10);
+      push('adhkar_pm', 'أذكار الصباح', F + 10, 15);
+      t = fill(F + 25, SR, [{ k: QURAN.k, l: QURAN.l, d: QURAN.d }]);
+      var srE = SR + 10;
+      if (type === 'school') srE = Math.min(srE, T(7, 0));
+      if (srE > SR) { push('sunrise', 'الشروق', SR, srE - SR, false); t = srE; }
+    } else if (START + 20 < SR) {
       push('wake', 'الصحيان', START, null, false);
       var afterF;
       if (F - START >= 5) {
@@ -4518,7 +4530,8 @@ var PrayerCalc = (function () {
       if (type === 'school') srEnd = Math.min(srEnd, T(7, 0));
       if (srEnd > SR) { push('sunrise', 'الشروق', SR, srEnd - SR, false); t = srEnd; }
     } else {
-      /* البداية بعد الشروق (جمعة/إجازة): مفيش فجر ولا شروق في اليوم */
+      /* البداية بعد الشروق (جمعة/إجازة): سطر فجر واحد في وقته، وبعدها اليوم يبدأ ٩/١٠ */
+      push('fajr', 'وضوء وصلاة الفجر', F, 25, false);
       push('wake', 'الصحيان', START, null, false);
       push('adhkar_pm', 'أذكار الصباح', START, 15);
       t = START + 15;
@@ -4540,11 +4553,14 @@ var PrayerCalc = (function () {
         BFAST
       ].filter(function (x) { return !!x; }));
     } else if (type === 'friday') {
-      fill(t, DH, [
-        { k: 'lesson', l: 'درس الشيخ أمجد سمير', d: 60 },
+      /* درس الشيخ ميعاده ثابت ٩:١٥ لمدة ساعة ونص، والباقي بيتوزّع حواليه */
+      var LES = T(9, 15), LED = LES + 90;
+      fill(t, LES, [{ k: QURAN.k, l: QURAN.l, d: QURAN.d }, { k: 'break', l: 'براح', d: 30, a: false }]);
+      push('lesson', 'درس الشيخ أمجد سمير', LES, 90);
+      fill(LED, DH, [
         { k: QURAN.k, l: QURAN.l, d: QURAN.d },
-        { k: 'break', l: 'براح', d: 30, a: false },
         { k: 'exercise', l: 'تمرين', d: 60 },
+        { k: 'break', l: 'براح', d: 30, a: false },
         BFAST,
         { k: 'homework', l: 'واجب', d: 60 }
       ].filter(function (x) { return !!x; }));
@@ -4560,6 +4576,18 @@ var PrayerCalc = (function () {
       fill(DH + 10, AS, [{ k: 'rest1', l: 'راحة', d: AS - DH - 10, a: false }]);
     } else {
       var jf = dow === 5; /* شعبان: يوم الإجازة اللي هو جمعة */
+      if (jf) {
+        /* الجمعة في شعبان: درس الشيخ ٩:١٥ لمدة ساعة ونص زي باقي الجمع */
+        fill(t, T(9, 15), [{ k: 'break', l: 'براح', d: 30, a: false }]);
+        push('lesson', 'درس الشيخ أمجد سمير', T(9, 15), 90);
+        fill(T(10, 45), DH, [
+          { k: QURAN.k, l: QURAN.l, d: QURAN.d },
+          { k: 'exercise', l: 'تمرين', d: 60 },
+          { k: 'break', l: 'براح', d: 30, a: false },
+          BFAST,
+          { k: 'homework', l: 'واجب', d: 60 }
+        ].filter(function (x) { return !!x; }));
+      } else {
       fill(t, DH, [
         { k: QURAN.k, l: QURAN.l, d: QURAN.d },
         BFAST,
@@ -4568,6 +4596,7 @@ var PrayerCalc = (function () {
         { k: 'homework', l: 'واجب', d: 60 },
         { k: 'skill', l: 'تعلم مهارة جديدة', d: 120 }
       ].filter(function (x) { return !!x; }));
+      }
       pray('dhuhr', jf ? 'الجمعة — خطبة وصلاة' : 'الظهر', DH, jf ? 60 : 10);
       fill(DH + (jf ? 60 : 10), AS, [LUNCH, { k: 'study1', l: 'مذاكرة', d: 60 }, { k: 'rest1', l: 'راحة', d: 30, a: false }]);
     }
