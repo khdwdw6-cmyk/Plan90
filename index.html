@@ -6199,7 +6199,8 @@ var MQ=(function(){
       if (inWebview()) {
         msg = 'انت فاتح اللينك جوه تطبيق تاني. افتحه في <b>سفاري</b> الأول، وبعدها دوس على زر <b>المشاركة</b>' + SHARE_ICO + '← <b>«إضافة إلى الشاشة الرئيسية»</b>.';
       } else {
-        msg = 'ثبّتها على شاشتك: دوس على زر <b>المشاركة</b>' + SHARE_ICO + '(المربع اللي فيه سهم لفوق) ← <b>«إضافة إلى الشاشة الرئيسية»</b> ← <b>«إضافة»</b>، وهتفتح زي تطبيق.';
+        msg = 'ثبّتها على شاشتك: دوس على زر <b>المشاركة</b>' + SHARE_ICO + '(المربع اللي فيه سهم لفوق) ← <b>«إضافة إلى الشاشة الرئيسية»</b> ← <b>«إضافة»</b>، وهتفتح زي تطبيق.' +
+          '<br><b>مهم:</b> إشعارات الآيفون بتشتغل بس من التطبيق اللي على الشاشة الرئيسية ومن <b>سفاري</b> — كروم على الآيفون مش بيدعمها.';
       }
     } else {
       msg = 'ثبّتها على شاشتك: من <b>⋮</b> في كروم ← <b>«تثبيت التطبيق»</b> (أو <b>«إضافة إلى الشاشة الرئيسية»</b>)، وهتفتح زي تطبيق.';
@@ -7353,6 +7354,30 @@ var MQ=(function(){
     return /Plan90/i.test(ua) || /; wv\)/i.test(ua) && /Plan90/i.test(ua);
   }
   var LASTPERM = null;
+
+  /* ---- p90: إشعارات الآيفون / التثبيت / تسجيل الدخول ---- */
+  function p90Standalone() {
+    if (navigator.standalone === true) return true;
+    try { return !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches); } catch (e) { return false; }
+  }
+  function p90SignedIn() {
+    if (!db || !db.student) return false;
+    try {
+      if (typeof Sync !== 'undefined' && Sync && typeof Sync.on === 'function') return !!Sync.on();
+    } catch (e) {}
+    return true;
+  }
+  var P90_IOS_STEPS = '<b>الإشعارات على الآيفون بتشتغل بس من التطبيق المضاف للشاشة الرئيسية.</b><br>' +
+    '١) افتح الموقع من <b>سفاري</b> (كروم على الآيفون مش بيدعم الإشعارات خالص).<br>' +
+    '٢) دوس زرار المشاركة (المربع اللي فيه سهم لفوق) ← <b>«إضافة إلى الشاشة الرئيسية»</b> ← «إضافة».<br>' +
+    '٣) افتح التطبيق من الأيقونة اللي على الشاشة الرئيسية (مش من سفاري).<br>' +
+    '٤) من هنا: <b>فعّل الإشعارات</b> ← «اسمح».';
+  var P90_SIGNIN_MSG = 'الإشعارات بتتسجل على حسابك، فلازم تكون داخل بحسابك. لو مش مسجل: اقفل الإعدادات، سجّل من أول الصفحة، وارجع هنا. ولو مسجل بالفعل: اقفل الصفحة وافتحها تاني عشان تتصل بالسيرفر.';
+  function p90Hint(html) {
+    var el = document.getElementById('ntfHint');
+    if (el) { el.innerHTML = html; try { el.scrollIntoView({ block: 'center' }); } catch (e) {} }
+  }
+
   function ntfPerm() {
     var AN = window.Android;
     if (AN && typeof AN.state === 'function') {
@@ -7374,12 +7399,21 @@ var MQ=(function(){
         : 'الإشعارات مسموحة على الجهاز ده.';
       return { k: 'on', word: 'مفعّلة', hint: hh };
     }
-    if (p === 'denied') return { k: 'denied', word: 'مرفوضة', hint: 'الإشعارات مقفولة من إعدادات الجهاز. الزرار تحت بيفتحها.' };
+    if (p === 'denied') {
+      if (iosLike() && !p90Standalone() && !inApp()) return { k: 'denied', word: 'مرفوضة', hint: P90_IOS_STEPS };
+      return { k: 'denied', word: 'مرفوضة', hint: 'الإشعارات مقفولة من إعدادات الجهاز. الزرار تحت بيفتحها.' };
+    }
     if (p === 'unsupported') {
       if (inApp()) {
         return { k: 'off', word: 'مش معروف', hint: 'مش قادر أقرأ حالة إذن الإشعارات من التطبيق. المفاتيح اللي تحت هي اللي بتشغّل التذكيرات، ولو الإذن مقفول من إعدادات الجهاز مفيش تذكير هيوصل.' };
       }
       return { k: 'off', word: 'مش مفعّلة', hint: 'المتصفح ده مش بيدعم الإشعارات، فالتذكير مش هيشتغل هنا.' };
+    }
+    if (!p90SignedIn()) {
+      return { k: 'off', word: 'مش مفعّلة', hint: 'الإشعارات بتتسجل على حسابك — سجّل أو ادخل الأول.' };
+    }
+    if (iosLike() && !p90Standalone() && !inApp()) {
+      return { k: 'off', word: 'مش مفعّلة', hint: 'الإشعارات على الآيفون محتاجة تضيف التطبيق للشاشة الرئيسية الأول. دوس الزرار تحت وشوف الخطوات.' };
     }
     return { k: 'off', word: 'مش مفعّلة', hint: 'دوس الزرار مرة واحدة، واسمح بالإشعارات لما تظهر.' };
   }
@@ -7394,7 +7428,10 @@ var MQ=(function(){
       '<div class="ntf-top"><span class="ntf-ic">' + NTF_ICO + '</span>' +
       '<div class="ntf-hd"><b>الإشعارات</b><span>تذكير بسؤال اليوم وبالأذكار</span></div>' +
       '<span class="ntf-word ' + st.k + '">' + st.word + '</span></div>';
+    var iosTab = iosLike() && !p90Standalone() && !inApp();
     if (st.k === 'on') h += '<button class="ntf-btn sec" data-ntf="off">إيقاف الإشعارات</button>';
+    else if (!p90SignedIn()) h += '<button class="ntf-btn" data-ntf="signin">سجّل أو ادخل الأول</button>';
+    else if (iosTab) h += '<button class="ntf-btn" data-ntf="ios">إزاي أفعّلها على الآيفون؟</button>';
     else if (st.k === 'denied') h += '<button class="ntf-btn" data-ntf="settings">افتح إعدادات الإشعارات</button>';
     else h += '<button class="ntf-btn" data-ntf="on">فعّل الإشعارات</button>';
     h += '<div class="ntf-hint" id="ntfHint">' + st.hint + '</div>';
@@ -7423,6 +7460,9 @@ var MQ=(function(){
     }, 900);
   }
   function ntfAsk() {
+    if (!db.student) { p90Hint(P90_SIGNIN_MSG); return; }
+    if (!p90SignedIn()) { p90Hint('محتاج تكون داخل بحسابك ومتصل بالسيرفر عشان الإشعارات تتسجل على جهازك. اقفل الصفحة وافتحها تاني.'); return; }
+    if (iosLike() && !p90Standalone() && !inApp()) { p90Hint(P90_IOS_STEPS); return; }
     var AN = window.Android;
     if (AN && typeof AN.requestNotifPermission === 'function') {
       var r = null;
@@ -7554,6 +7594,8 @@ var MQ=(function(){
       if (act === 'on') { M.notif.on = true; msave(); ntfAsk(); setTimeout(pushEnsure, 1500); return; }
       if (act === 'off') { M.notif.on = false; msave(); render(); return; }
       if (act === 'settings') { ntfSettingsHint(); return; }
+      if (act === 'signin') { p90Hint(P90_SIGNIN_MSG); return; }
+      if (act === 'ios') { p90Hint(P90_IOS_STEPS); return; }
       return;
     }
     var z = t.closest('[data-zkrem]');
