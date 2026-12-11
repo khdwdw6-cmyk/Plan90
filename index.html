@@ -1080,6 +1080,7 @@ html.dark .mqPage{border-color:rgba(105,223,183,.23)}
 .mqEmpty,.mqCount,#mqFormMsg{color:var(--muted);font-size:13px;line-height:1.8;margin:10px 1px}
 .mqr .mqHit{display:block;width:100%;text-align:right;margin:6px 0;padding:9px 12px}.mqHit b,.mqHit span{display:block}.mqHit b{color:var(--mq-accent);font-size:12px}.mqHit span{font:400 20px/1.9 AmiriQuran,Amiri,serif}
 .mqTabs{display:flex;gap:6px;margin-bottom:8px}.mqTabs button{flex:1}.mqGrid{display:grid;gap:6px;grid-template-columns:repeat(5,1fr)}.mqGrid.sur{grid-template-columns:repeat(3,1fr)}.mqMarks>div{display:flex;gap:7px;margin-bottom:7px}.mqMarks>div button:first-child{flex:1;text-align:right}
+.mqRec{display:flex;flex-direction:column;gap:6px;margin:2px 0 4px}.mqRec button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:right;padding:10px 12px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:11px}.mqRec button b{font-weight:600;font-size:13.5px;line-height:1.5;min-width:0}.mqRec button small{font-size:11px;color:var(--muted);white-space:nowrap;flex:none}.mqRec button[aria-pressed=true]{border-color:var(--mq-accent);background:rgba(10,143,108,.1)}.mqRec button[aria-pressed=true] b,.mqRec button[aria-pressed=true] small{color:var(--mq-accent)}.mqRec button[aria-pressed=true] small{font-weight:700}
 .mqTafsir{font-size:15px;line-height:2;margin:4px 0 10px}
 .qopen{display:block;border:1px solid rgba(10,143,108,.3);border-radius:9px;margin-top:10px;padding:6px 11px;color:#0B6B53;font-size:12px;background:rgba(10,143,108,.08)}html.dark .qopen{color:#69DFB7}
 .tabbar{grid-template-columns:repeat(10,1fr)}
@@ -5241,7 +5242,54 @@ var QMeta=[[[1,"الفاتحة",0,7],[2,"البقرة",7,286],[3,"آل عمرا�
 var MQ=(function(){
   'use strict';
   var C=QMeta[0], P=QMeta[1], J=QMeta[2], total=P.length-1;
-  var A='https://everyayah.com/data/Minshawy_Murattal_128kbps/';
+  /* القرّاء: التلاوة آية آية من EveryAyah — مجلد لكل قارئ، والملف اسمه 3 أرقام للسورة + 3 للآية. */
+  var RECITERS=[
+    {k:'minshawy',n:'محمد صديق المنشاوي',s:'مرتّل',sn:'المنشاوي',z:'Minshawy_Murattal_128kbps'},
+    {k:'alafasy',n:'مشاري راشد العفاسي',s:'مرتّل',sn:'العفاسي',z:'Alafasy_128kbps'},
+    {k:'dussary',n:'ياسر الدوسري',s:'مرتّل',sn:'الدوسري',z:'Yasser_Ad-Dussary_128kbps'},
+    {k:'husary',n:'محمود خليل الحصري',s:'مرتّل',sn:'الحصري',z:'Husary_128kbps'},
+    {k:'basit',n:'عبد الباسط عبد الصمد',s:'مرتّل',sn:'عبد الباسط',z:'Abdul_Basit_Murattal_192kbps'},
+    {k:'sudais',n:'عبد الرحمن السديس',s:'مرتّل',sn:'السديس',z:'Abdurrahmaan_As-Sudais_192kbps'},
+    {k:'shuraym',n:'سعود الشريم',s:'مرتّل',sn:'الشريم',z:'Saood_ash-Shuraym_128kbps'},
+    {k:'muaiqly',n:'ماهر المعيقلي',s:'مرتّل',sn:'المعيقلي',z:'MaherAlMuaiqly128kbps'},
+    {k:'ghamadi',n:'سعد الغامدي',s:'مرتّل',sn:'الغامدي',z:'Ghamadi_40kbps'},
+    {k:'hudhaify',n:'علي الحذيفي',s:'مرتّل',sn:'الحذيفي',z:'Hudhaify_128kbps'},
+    {k:'ayyoub',n:'محمد أيوب',s:'مرتّل',sn:'محمد أيوب',z:'Muhammad_Ayyoub_128kbps'},
+    {k:'shaatree',n:'أبو بكر الشاطري',s:'مرتّل',sn:'الشاطري',z:'Abu_Bakr_Ash-Shaatree_128kbps'},
+    {k:'ajamy',n:'أحمد بن علي العجمي',s:'مرتّل',sn:'العجمي',z:'Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net'},
+    {k:'basfar',n:'عبد الله بصفر',s:'مرتّل',sn:'بصفر',z:'Abdullah_Basfar_192kbps'},
+    {k:'qatami',n:'ناصر القطامي',s:'مرتّل',sn:'القطامي',z:'Nasser_Alqatami_128kbps'},
+    {k:'sahl',n:'سهل ياسين',s:'مرتّل',sn:'سهل ياسين',z:'Sahl_Yassin_128kbps'},
+    {k:'salamah',n:'ياسر سلامة',s:'مرتّل',sn:'ياسر سلامة',z:'Yaser_Salamah_128kbps'},
+    {k:'tablawy',n:'محمد الطبلاوي',s:'مرتّل',sn:'الطبلاوي',z:'Mohammad_al_Tablaway_128kbps'},
+    {k:'alijaber',n:'علي جابر',s:'مرتّل',sn:'علي جابر',z:'Ali_Jaber_64kbps'},
+    {k:'fares',n:'فارس عباد',s:'مرتّل',sn:'فارس عباد',z:'Fares_Abbad_64kbps'},
+    {k:'budair',n:'صلاح البدير',s:'مرتّل',sn:'البدير',z:'Salah_Al_Budair_128kbps'},
+    {k:'qasim',n:'محسن القاسم',s:'مرتّل',sn:'القاسم',z:'Muhsin_Al_Qasim_192kbps'},
+    {k:'jibreel',n:'محمد جبريل',s:'مرتّل',sn:'جبريل',z:'Muhammad_Jibreel_128kbps'},
+    {k:'neana',n:'أحمد نعينع',s:'مرتّل',sn:'نعينع',z:'Ahmed_Neana_128kbps'},
+    {k:'juhany',n:'عبد الله عواد الجهني',s:'مرتّل',sn:'الجهني',z:'Abdullaah_3awwaad_Al-Juhaynee_128kbps'},
+    {k:'matroud',n:'عبد الله المطرود',s:'مرتّل',sn:'المطرود',z:'Abdullah_Matroud_128kbps'},
+    {k:'rifai',n:'هاني الرفاعي',s:'مرتّل',sn:'هاني الرفاعي',z:'Hani_Rifai_192kbps'},
+    {k:'nabil',n:'نبيل الرفاعي',s:'مرتّل',sn:'نبيل الرفاعي',z:'Nabil_Rifa3i_48kbps'},
+    {k:'banna',n:'محمود علي البنا',s:'مرتّل',sn:'البنا',z:'mahmoud_ali_al_banna_32kbps'},
+    {k:'tunaiji',n:'خليفة الطنيجي',s:'مرتّل',sn:'الطنيجي',z:'khalefa_al_tunaiji_64kbps'},
+    {k:'suesy',n:'علي حجاج السويسي',s:'مرتّل',sn:'السويسي',z:'Ali_Hajjaj_AlSuesy_128kbps'},
+    {k:'sowaid',n:'أيمن رشدي سويد',s:'مرتّل',sn:'أيمن سويد',z:'Ayman_Sowaid_64kbps'},
+    {k:'alaqimy',n:'أكرم العلاقمي',s:'مرتّل',sn:'العلاقمي',z:'Akram_AlAlaqimy_128kbps'},
+    {k:'mansoori',n:'كريم منصوري',s:'مرتّل',sn:'منصوري',z:'Karim_Mansoori_40kbps'},
+    {k:'abdulkareem',n:'محمد عبد الكريم',s:'مرتّل',sn:'محمد عبد الكريم',z:'Muhammad_AbdulKareem_128kbps'},
+    {k:'alili',n:'عزيز عليلي',s:'مرتّل',sn:'عليلي',z:'aziz_alili_128kbps'},
+    {k:'qahtanee',n:'خالد القحطاني',s:'مرتّل',sn:'القحطاني',z:'Khaalid_Abdullaah_al-Qahtaanee_192kbps'},
+    {k:'minshawy_mj',n:'محمد صديق المنشاوي',s:'مجوّد',sn:'المنشاوي',z:'Minshawy_Mujawwad_192kbps'},
+    {k:'husary_mj',n:'محمود خليل الحصري',s:'مجوّد',sn:'الحصري',z:'Husary_Mujawwad_64kbps'},
+    {k:'basit_mj',n:'عبد الباسط عبد الصمد',s:'مجوّد',sn:'عبد الباسط',z:'Abdul_Basit_Mujawwad_128kbps'},
+    {k:'husary_muallim',n:'محمود خليل الحصري',s:'المعلّم',sn:'الحصري',z:'Husary_Muallim_128kbps'}
+  ];
+  var REC={};RECITERS.forEach(function(r,i){REC[r.k]=i;});
+  function recIndex(){var i=REC[state().reciter];return (i>=0&&i<RECITERS.length)?i:0;}
+  function rec(){return RECITERS[recIndex()];}
+  function recDir(){return 'https://everyayah.com/data/'+rec().z+'/';}
   var ZOOM=[1,1.25,1.5,1.75,2];
   var S0=C.map(function(c){return c[2];}).concat([6236]);
   var D=null, loading=null, E=null, sourceKey=null, wanted=false, playing=false, request=0, isIntro=false;
@@ -5254,6 +5302,7 @@ var MQ=(function(){
     if(!x.read) x.read={}; if(!x.day) x.day={};
     if([.75,1,1.25,1.5].indexOf(x.rate)<0) x.rate=1;
     if(ZOOM.indexOf(x.zoom)<0) x.zoom=1;
+    if(typeof x.reciter!=='string' || !(x.reciter in REC)) x.reciter='minshawy';
     return x;
   }
   function locate(list,n){var lo=0, hi=list.length-1;while(lo+1<hi){var m=(lo+hi)>>1;if(list[m]<=n)lo=m;else hi=m;}return lo;}
@@ -5326,7 +5375,7 @@ var MQ=(function(){
     q('mqGlyph').textContent=wanted?'❚❚':'▶';
     q('mqToggle').setAttribute('aria-label',wanted?'إيقاف مؤقت':'تشغيل');
     q('mqToggle').classList.toggle('on',playing);
-    q('mqTrack').textContent='المنشاوي'+(selected>=0?(isIntro?' · البسملة':' · آية '+ar(ay(selected)))+(wanted&&!playing?' · بيحمّل…':''):' · مرتّل');
+    q('mqTrack').textContent=rec().sn+(selected>=0?(isIntro?' · البسملة':' · آية '+ar(ay(selected)))+(wanted&&!playing?' · بيحمّل…':''):' · مرتّل');
     var rate=q('mqRate');if(rate)rate.textContent=ar(String(state().rate).replace('.','٫'))+'×';
     var replay=btn('replay'), forward=btn('forward');if(replay)replay.disabled=selected<0;if(forward)forward.disabled=selected<0;
   }
@@ -5531,7 +5580,7 @@ var MQ=(function(){
     selected=n;
     if(pOf(n)!==page)show(pOf(n),true);
     isIntro=!!intro && introVerse(n);var an=isIntro?0:ay(n),k=sur(n)+':'+an;wanted=true;playing=false;
-    if(sourceKey!==k){sourceKey=k;a.src=A+pad(sur(n))+pad(an)+'.mp3';}
+    if(sourceKey!==k){sourceKey=k;a.src=recDir()+pad(sur(n))+pad(an)+'.mp3';}
     else if(restart){try{a.currentTime=0;}catch(e){}}
     a.playbackRate=state().rate;
     say('');mark(true);statusLabel();
@@ -5576,7 +5625,18 @@ var MQ=(function(){
     open('الصفحة '+ar(page)+' من '+ar(total),'<div class="mqMenu"><button data-mq="index" data-it="page">اذهب لصفحة</button><button data-mq="index">السور والأجزاء</button><button data-mq="search">بحث في المصحف</button><button data-mq="marks">العلامات المحفوظة</button></div>');
   }
   function audioOptions(){
-    open('خيارات التلاوة','<p class="mqEmpty">محمد صديق المنشاوي · مرتّل</p><div class="mqMenu"><button data-mq="replay">أعد الآية</button><button data-mq="forward">الآية التالية</button><button data-mq="rate">السرعة <b id="mqRate"></b></button></div>');statusLabel();
+    var cur=recIndex();
+    var list=RECITERS.map(function(r,i){return '<button type="button" id="mqRec'+i+'" data-mrec="'+i+'" aria-pressed="'+(i===cur)+'"><b>'+esc(r.n)+'</b><small>'+(i===cur?'✓ ':'')+esc(r.s)+'</small></button>';}).join('');
+    open('خيارات التلاوة','<div class="mqMenu"><button data-mq="replay">أعد الآية</button><button data-mq="forward">الآية التالية</button><button data-mq="rate">السرعة <b id="mqRate"></b></button></div><p class="mqCount">القارئ: '+esc(rec().n)+' · '+esc(rec().s)+' — اختار قارئ تاني من تحت</p><div class="mqRec">'+list+'</div><p class="mqCredit">التلاوة آية آية من <a href="https://everyayah.com/" target="_blank" rel="noopener">EveryAyah</a></p>','mqRec'+cur);statusLabel();
+  }
+  function pickReciter(i){
+    if(!(i>=0&&i<RECITERS.length))return;
+    var was=recIndex();if(i===was){audioOptions();return;}
+    state().reciter=RECITERS[i].k;save();
+    sourceKey=null;
+    if(wanted&&selected>=0)play(selected,true,isIntro);
+    audioOptions();
+    say('القارئ: '+rec().n);
   }
   function index(tab){
     var h='<div class="mqTabs">'+[['sur','السور'],['juz','الأجزاء'],['page','صفحة']].map(function(x){return '<button data-mq="index" data-it="'+x[0]+'" aria-pressed="'+(tab===x[0])+'">'+x[1]+'</button>';}).join('')+'</div>';
@@ -5687,7 +5747,7 @@ var MQ=(function(){
     var dlm=/[?&]mqp=(\d+)/.exec(location.search); if(dlm){var dp=pNum(dlm[1]); if(dp>=1)initial=dp;}
     show(initial);zoomSync();
     R.addEventListener('click',function(e){
-      var t=e.target.closest('[data-mq],[data-mv],[data-mintro],[data-mjump],[data-mremove]');
+      var t=e.target.closest('[data-mq],[data-mv],[data-mintro],[data-mjump],[data-mremove],[data-mrec]');
       if(!t){if(e.target===q('mqOverlay'))close();return;}
       if(t.hasAttribute('data-mintro')){play(+t.dataset.mintro,true,true);return;}
       if(t.hasAttribute('data-mv')){play(+t.dataset.mv,true);return;}
@@ -5697,6 +5757,7 @@ var MQ=(function(){
         try{q('mqPage').focus({preventScroll:true});}catch(_){q('mqPage').focus();}return;
       }
       if(t.hasAttribute('data-mremove')){remove(+t.dataset.mremove);marks();return;}
+      if(t.hasAttribute('data-mrec')){pickReciter(+t.dataset.mrec);return;}
       switch(t.dataset.mq){
         case 'prev':step(-1);break;
         case 'next':step(1);break;
@@ -10516,6 +10577,7 @@ html.dark .p90-theme-choices button[aria-pressed=true]{background:#204236;border
 html.dark .mqr{--paper:#1B1C1E;--card:#252629;--deep:#222325;--ink:#F3F2EE;--ink2:#D2D1C9;--muted:#B4B6B8;--line:#393C3E;--mq-paper:#121315;--mq-accent:#83E1BC;color:var(--ink)}
 html.dark body.mq-focused,html.dark body.mq-focused #shell{background:#1B1C1E!important}
 html.dark .mqr .mqFocusFoot #mqToggle{background:#63D7A5;color:#08281F}html.dark .mqr .mqFocusFoot #mqToggle.on{background:#8EE9BE;color:#08281F}
+html.dark .mqr .mqRec button[aria-pressed=true]{background:rgba(131,225,188,.16)}
 html.dark .mqr .mqOverlay{background:#07080ac9}html.dark .mqr .mqVerse.on{background:#2A5C49;box-shadow:0 0 0 2px #2A5C49}
 </style>
 <style id="p90-mushaf-autofit">

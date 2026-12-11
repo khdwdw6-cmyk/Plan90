@@ -8,7 +8,7 @@
    ========================================================================== */
 'use strict';
 
-var VERSION = 'plan90-v6-2026-12-12k';
+var VERSION = 'plan90-v7-2026-12-12-reciters';
 var CORE = [
   './',
   './index.html',
