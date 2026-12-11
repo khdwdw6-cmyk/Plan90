@@ -4922,7 +4922,6 @@ var Sync = (function () {
      بيتبنوا على التواريخ الحقيقية دي. الافتراضي (٩–١٥ يناير) بيفضل شغال
      للجدول بس لحد ما يضيف مواده، عشان اللي مسجل قبل كده ما يتغيرش جدوله
      فجأة — وخطة المراجعة مش بتعرض أي أرقام قبل كده. */
-  var EXAM_DEFAULT = { from: '2027-01-09', to: '2027-01-15' };
   var EX_ERR = '';
   var SUBS_VER = 0, _subsCache = null, _subsVer = -1;
   function subjectsList() {
@@ -4932,9 +4931,10 @@ var Sync = (function () {
       var x = a[i] || {};
       var n = String(x.n || '').replace(/\s+/g, ' ').trim();
       var d = String(x.d || '');
+      var z = parseInt(x.s, 10); if (!(z >= 1 && z <= 3)) z = 2;
       if (!n || !/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
       if (d < D.start || d > PHASES[2].to) continue;
-      out.push({ n: n, d: d });
+      out.push({ n: n, d: d, s: z });
     }
     out.sort(function (p, q) { return p.d < q.d ? -1 : (p.d > q.d ? 1 : 0); });
     _subsVer = SUBS_VER; _subsCache = out;
@@ -4954,8 +4954,7 @@ var Sync = (function () {
   }
   function examsWindow() {
     var u = examsUser(); if (u) return u;
-    if (db && db.examsAsked === true) return null;   // قال مفيش امتحانات
-    return EXAM_DEFAULT;                             // لسه محددش — السلوك القديم
+    return null;   // مفيش مواعيد من عندنا: لو الطالب مدخلش امتحاناته مفيش يوم بيتعلّم امتحان
   }
   function inExams(s) {
     if (hasSubjects()) return examNamesOn(s).length > 0;
@@ -4977,6 +4976,11 @@ var Sync = (function () {
     return out.join('|');
   }
   var REV_MAXDAY = 2;   // أقصى عدد مواد في يوم مراجعة واحد
+  /* مسافات الجلسات راجعة من تاريخ الامتحان: ١، ٢، ٤، ٧، ١١... يوم.
+     كل ما الامتحان يقرب الجلسات بتكثّف، والمادة الكبيرة بتاخد جلسات أكتر
+     فبتغطي مسافة أطول. مفيش أي يوم من عندنا — كله محسوب من مواعيد الطالب. */
+  var REV_GAP = [1, 2, 4, 7, 11, 16, 22, 29, 37, 46, 56, 67, 79, 90];
+  function revSessions(size) { return size >= 3 ? 7 : (size <= 1 ? 3 : 5); }
   function revPlan() {
     var key = revSignature() + '#' + todayISO();
     if (_revCache && _revKey === key) return _revCache;
@@ -4984,21 +4988,29 @@ var Sync = (function () {
     var subs = subjectsList();
     if (!subs.length) return _revCache;
     var start = todayISO() > D.start ? todayISO() : D.start;
-    var map = {}, i, k, d;
+    var map = {}, want = [], i, j;
     for (i = 0; i < subs.length; i++) {
       var ex = subs[i].d;
-      if (ex <= start) continue;                     // الامتحان النهاردة أو عدّى
-      var picks = [], mine = {};
-      for (k = REV_MAX; k >= 1; k--) {
-        var cand = addDays(ex, -k);
-        if (cand < start) continue;                  // قبل بداية الخطة أو قبل النهاردة
-        while (map[cand] && map[cand].length >= REV_MAXDAY) cand = addDays(cand, -1);
-        if (cand < start || mine[cand]) continue;    // اليوم اللي قبله محجوز أو برّه الخطة
-        mine[cand] = 1; picks.push(cand);
+      if (ex <= start) continue;
+      var need = revSessions(subs[i].s || 2), picks = [];
+      for (j = 0; j < REV_GAP.length && picks.length < need; j++) {
+        var cand = addDays(ex, -REV_GAP[j]);
+        if (cand < start) break;
+        picks.push(cand);
       }
-      for (k = 0; k < picks.length; k++) {
-        (map[picks[k]] = map[picks[k]] || []).push({ n: subs[i].n, d: ex, k: k + 1, t: picks.length });
-      }
+      for (j = 0; j < picks.length; j++) want.push({ d: picks[j], n: subs[i].n, ex: ex, k: j + 1, t: picks.length });
+    }
+    want.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : (a.ex < b.ex ? -1 : a.ex > b.ex ? 1 : 0); });
+    function has(day, name) {
+      var l = map[day] || [];
+      for (var q = 0; q < l.length; q++) if (l[q].n === name) return true;
+      return false;
+    }
+    for (i = 0; i < want.length; i++) {
+      var w = want[i], d = w.d, guard = 0;
+      while (d >= start && ((map[d] && map[d].length >= REV_MAXDAY) || has(d, w.n)) && guard++ < 40) d = addDays(d, -1);
+      if (d < start || (map[d] && map[d].length >= REV_MAXDAY) || has(d, w.n)) continue;
+      (map[d] = map[d] || []).push({ n: w.n, d: w.ex, k: w.k, t: w.t });
     }
     var out = [];
     for (var day in map) if (Object.prototype.hasOwnProperty.call(map, day)) out.push({ d: day, items: map[day] });
@@ -5140,7 +5152,8 @@ var Sync = (function () {
       if (!n || !/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
       var sig = n + '@' + d;
       if (seen[sig]) continue;
-      seen[sig] = 1; keep.push({ n: n, d: d });
+      var z = parseInt(x.s, 10); if (!(z >= 1 && z <= 3)) z = 2;
+      seen[sig] = 1; keep.push({ n: n, d: d, s: z });
     }
     db.subjects = keep;
   })();
@@ -8123,10 +8136,13 @@ var MQ=(function(){
       '<button class="revmore" data-exams="1">عدّل موادك ومواعيدها</button></div>';
   }
 
-  function subRowHTML(n, d) {
+  function subRowHTML(n, d, z) {
+    z = parseInt(z, 10); if (!(z >= 1 && z <= 3)) z = 2;
+    function opt(v, l) { return '<option value="' + v + '"' + (z === v ? ' selected' : '') + '>' + l + '</option>'; }
     return '<div class="subrow">' +
       '<input class="subn" type="text" value="' + esc(n) + '" placeholder="اسم المادة" autocomplete="off">' +
       '<input class="subd" type="date" value="' + esc(d) + '" min="' + D.start + '" max="' + PHASES[2].to + '">' +
+      '<select class="subs" aria-label="حجم المادة">' + opt(1, 'صغيرة') + opt(2, 'متوسطة') + opt(3, 'كبيرة') + '</select>' +
       '<button class="sx" type="button" data-subdel="1" aria-label="امسح المادة">×</button></div>';
   }
 
@@ -8139,13 +8155,13 @@ var MQ=(function(){
   function examsView() {
     var a = subjectsList();
     var rows = '';
-    for (var i = 0; i < a.length; i++) rows += subRowHTML(a[i].n, a[i].d);
+    for (var i = 0; i < a.length; i++) rows += subRowHTML(a[i].n, a[i].d, a[i].s);
     return '<div class="login slotscreen">' +
       '<div class="mark">' + MARK + '</div>' +
       '<h1>موادك ومواعيد امتحاناتك</h1>' +
-      '<p class="lead">اكتب كل مادة وتاريخ امتحانها. هنبني لك خطة مراجعة على الأيام اللي قبل كل امتحان، والجدول هيتظبط على المواعيد دي.</p>' +
+      '<p class="lead">اكتب كل مادة وتاريخ امتحانها وحجمها. هنوزّع لك المراجعة على الأيام من النهاردة لحد كل امتحان — أكتر كل ما الامتحان يقرب، والمادة الكبيرة بتاخد جلسات أكتر. والجدول هيتظبط على المواعيد دي.</p>' +
       '<div class="slotnote">' + I.info + '<span id="subNote">' + subNoteText(a.length) + '</span></div>' +
-      '<div class="slotlist" id="subList">' + (rows || subRowHTML('', '')) + '</div>' +
+      '<div class="slotlist" id="subList">' + (rows || subRowHTML('', '', 2)) + '</div>' +
       '<button class="btn ghost" id="subAdd" style="margin-top:2px">أضف مادة</button>' +
       '<div class="err" id="subErr">' + EX_ERR + '</div>' +
       '<button class="btn" id="subSave">حفظ</button>' +
@@ -8158,14 +8174,15 @@ var MQ=(function(){
     function collect() {
       var rows = list ? list.querySelectorAll('.subrow') : [], out = [], err = '';
       for (var i = 0; i < rows.length; i++) {
-        var nEl = rows[i].querySelector('.subn'), dEl = rows[i].querySelector('.subd');
+        var nEl = rows[i].querySelector('.subn'), dEl = rows[i].querySelector('.subd'), zEl = rows[i].querySelector('.subs');
         var n = (nEl && nEl.value || '').replace(/\s+/g, ' ').trim();
         var d = (dEl && dEl.value) || '';
+        var z = parseInt(zEl && zEl.value, 10); if (!(z >= 1 && z <= 3)) z = 2;
         if (!n && !d) continue;
         if (!n) { err = 'اكتب اسم المادة.'; break; }
         if (!d) { err = 'حدد تاريخ امتحان «' + n + '».'; break; }
         if (d < D.start || d > PHASES[2].to) { err = 'التواريخ لازم تكون جوه مدة الخطة.'; break; }
-        out.push({ n: n, d: d });
+        out.push({ n: n, d: d, s: z });
       }
       return { items: out, err: err };
     }
@@ -8188,7 +8205,7 @@ var MQ=(function(){
       store(r.items);
       if (list) {
         var box = document.createElement('div');
-        box.innerHTML = subRowHTML('', '');
+        box.innerHTML = subRowHTML('', '', 2);
         var row = box.firstChild;
         list.appendChild(row);
         var inp = row.querySelector('.subn');
@@ -10490,10 +10507,13 @@ html.dark .revrow.on{background:rgba(15,122,95,.12)}
 .subrow:last-child{border-bottom:0}
 .subrow .subn{flex:1 1 auto;min-width:0;padding:10px 11px;border-radius:11px;border:1px solid rgba(12,65,55,.18);
   background:rgba(255,255,255,.55);color:var(--ink);font-family:inherit;font-size:14px}
-.subrow .subd{flex:0 0 auto;width:130px;padding:10px 8px;border-radius:11px;border:1px solid rgba(12,65,55,.18);
+.subrow .subd{flex:0 0 auto;width:112px;padding:10px 6px;border-radius:11px;border:1px solid rgba(12,65,55,.18);
   background:rgba(255,255,255,.55);color:var(--ink);font-family:inherit;font-size:13px;color-scheme:dark}
 .subrow .subn:focus,.subrow .subd:focus{outline:none;border-color:rgba(15,122,95,.65);
   box-shadow:0 0 0 3px rgba(15,122,95,.14)}
+.subrow .subs{flex:0 0 58px;width:58px;padding:10px 2px;border-radius:11px;border:1px solid rgba(12,65,55,.18);
+  background:rgba(255,255,255,.55);color:var(--ink);font-family:inherit;font-size:11px;text-align:center}
+.subrow .subs:focus{outline:none;border-color:rgba(15,122,95,.65);box-shadow:0 0 0 3px rgba(15,122,95,.14)}
 .subrow .sx{flex:0 0 26px;width:26px;height:26px;border-radius:8px;border:1px solid rgba(12,65,55,.16);
   background:rgba(255,255,255,.06);color:var(--muted);font-size:16px;line-height:1;padding:0}
 html.dark .rvchip{background:rgba(15,122,95,.18);color:#7EEBC8}
