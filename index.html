@@ -7595,9 +7595,29 @@ var MQ=(function(){
     if (el) el.innerHTML = 'الإشعارات مقفولة من إعدادات الجهاز. افتح <b>إعدادات التطبيق ← الإشعارات</b> واسمح بيها، وبعدها ارجع هنا.';
   }
   function p90HashUrl(h) { return location.origin + location.pathname + (h || ''); }
+  /* على الـAPK الإشعار بيتبعت للجسر الأصلي من غير لينك، فبنسجّل القسم المطلوب
+     وقت العرض، وأول ما الصفحة تفتح أو ترجع للشاشة خلال دقيقتين بنفتحه ونمسح العلامة. */
+  var P90_NT_KEY = 'plan90.ntroute', P90_NT_MS = 120000;
+  function p90SetPending(u) {
+    var i = String(u || '').indexOf('#');
+    if (i < 0) return;
+    try { localStorage.setItem(P90_NT_KEY, JSON.stringify({ h: String(u).slice(i), t: Date.now() })); } catch (e) {}
+  }
+  function p90RouteNow() {
+    var raw = null;
+    try { raw = localStorage.getItem(P90_NT_KEY); } catch (e) {}
+    if (!raw) return;
+    try { localStorage.removeItem(P90_NT_KEY); } catch (e) {}
+    var o = null; try { o = JSON.parse(raw); } catch (e) {}
+    if (!o || !o.h || !o.t) return;
+    if (Date.now() - o.t > P90_NT_MS) return;          // المدة خلصت — العلامة اتمسحت
+    if ((location.hash || '') === o.h) return;         // إحنا فيه أصلاً
+    try { location.hash = o.h; } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) p90RouteNow(); });
   function ntfShow(title, body, url) {
     var AN = window.Android;
-    if (AN && typeof AN.notify === 'function') { try { AN.notify(title, body); return true; } catch (e) {} }
+    if (AN && typeof AN.notify === 'function') { try { p90SetPending(url); AN.notify(title, body); return true; } catch (e) {} }
     if (!('Notification' in window) || Notification.permission !== 'granted') return false;
     var opts = { body: body, dir: 'rtl', lang: 'ar', tag: 'plan90-remind', data: { url: url || p90HashUrl('') } };
     try {
@@ -9413,7 +9433,7 @@ var MQ=(function(){
   }
   function remShow(title, body) {
     var AN = window.Android;
-    if (AN && typeof AN.notify === 'function') { try { AN.notify(title, body); return true; } catch (e) {} }
+    if (AN && typeof AN.notify === 'function') { try { p90SetPending('#workout'); AN.notify(title, body); return true; } catch (e) {} }
     if (!('Notification' in window) || Notification.permission !== 'granted') return false;
     var url = location.origin + location.pathname + '#workout';
     var opts = { body: body, dir: 'rtl', lang: 'ar', tag: 'plan90-workout', data: { url: url } };
@@ -9568,6 +9588,7 @@ var MQ=(function(){
   }
   window.addEventListener('hashchange', function () { applyTabHash(); });
   applyTabHash();
+  p90RouteNow();
 
   render();
   setTimeout(pushEnsure, 1200);
