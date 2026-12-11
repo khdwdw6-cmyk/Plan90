@@ -5225,6 +5225,7 @@ var MQ=(function(){
     '<div class="mqFocusFoot"><div class="mqFocusMinor"><span id="mqTrack">المنشاوي · مرتّل</span><div class="mqFocusActions"><button type="button" class="mqIcon" data-mq="prev" aria-label="الصفحة السابقة">'+mi('prev')+'</button><button type="button" class="mqIcon" data-mq="next" aria-label="الصفحة التالية">'+mi('next')+'</button><button type="button" class="mqIcon" data-mq="tafsir" aria-label="التفسير" title="التفسير" disabled>'+mi('book')+'</button><button type="button" data-mq="read" id="mqRead" aria-pressed="false" disabled>قرأت الصفحة</button></div></div>'+
       '<button type="button" data-mq="toggle" id="mqToggle" aria-label="تشغيل التلاوة" disabled><span id="mqGlyph" aria-hidden="true">▶</span></button></div>'+
         '<div class="mqDock" id="mqDock" role="toolbar" aria-label="تنقّل المصحف">'+
+      '<button type="button" class="mqDockTab" id="mqDockTab" data-mq="dockTab" aria-label="إخفاء الشريط" aria-expanded="true" title="إخفاء الشريط"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>'+
       '<button type="button" data-mq="prev" aria-label="الصفحة السابقة" title="السابقة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button>'+
       '<button type="button" data-mq="mark" id="mqDockMark" aria-pressed="false" aria-label="علامة على الصفحة" title="علامة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v17l-6-4-6 4z"/></svg></button>'+
       '<button type="button" data-mq="share" aria-label="مشاركة الصفحة" title="مشاركة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L8 8m4-4 4 4"/><path d="M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/></svg></button>'+
@@ -5507,12 +5508,25 @@ var MQ=(function(){
   }
   function dockSync(){
     if(!root)return;
+    dockTabSync();
     var mk=q('mqMark'), dk=q('mqDockMark'), g=q('mqGlyph'), dg=q('mqDockGlyph'), rd=q('mqRead'), dr=q('mqDockRead'), pg=q('mqDockPage'), pl=q('mqToggle');
     if(mk&&dk){var on=mk.getAttribute('aria-pressed')==='true';dk.setAttribute('aria-pressed',on?'true':'false');dk.classList.toggle('on',on);}
     if(g&&dg)dg.textContent=g.textContent;
     if(rd&&dr){dr.disabled=!!rd.disabled;dr.classList.toggle('done',!!rd.disabled);}
     if(pl&&q('mqDockPlay')){var pb=q('mqDockPlay');pb.classList.toggle('on',pl.classList.contains('on'));}
     if(pg)pg.textContent=ar(page);
+  }
+  function dockTabSync(){
+    var t=q('mqDockTab'), d=q('mqDock'); if(!t||!d) return;
+    var hidden=d.classList.contains('hide');
+    t.setAttribute('aria-expanded', hidden?'false':'true');
+    t.setAttribute('aria-label', hidden?'إظهار الشريط':'إخفاء الشريط');
+    t.setAttribute('title', hidden?'إظهار الشريط':'إخفاء الشريط');
+  }
+  function dockToggle(){
+    var d=q('mqDock'); if(!d) return;
+    d.classList.toggle('hide');
+    dockTabSync();
   }
   function dockSetup(host){
     var dock=q('mqDock');if(!dock)return;
@@ -5576,6 +5590,7 @@ var MQ=(function(){
         case 'read':noteRead();break;
         case 'mark':if(marked()){remove(page);say('اتشالت العلامة.');}else{state().marks.push(page);save();updateHeader();say('اتحفظت العلامة.');}break;
         case 'share':sharePage();break;
+        case 'dockTab':dockToggle();break;
         case 'toggle':if(wanted)pause();else play(selected>=0?selected:P[page-1],false,selected>=0?isIntro:introVerse(P[page-1]));break;
         case 'replay':play(selected,true,isIntro);break;
         case 'forward':advance(true);break;
@@ -10619,8 +10634,14 @@ html.dark .st-card .pt-city select{background:#1A2320}
 html.dark .ntf-sub .msw .ntf-time{background-color:#1A2320;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%23E6FBF6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");border-color:rgba(230,251,246,.16);color:var(--ink)}
 </style>
 <style id="p90-mq-dock">
-.mqr .mqDock{grid-row:5;display:grid;grid-template-columns:repeat(7,1fr);align-items:center;gap:2px;direction:rtl;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--mq-green);border-top:1px solid rgba(0,0,0,.08);transition:opacity .18s ease,transform .18s ease}
-.mqr .mqDock.hide{opacity:0;transform:translateY(14px);pointer-events:none}
+.mqr .mqDock{position:relative;grid-row:5;display:grid;grid-template-columns:repeat(7,1fr);align-items:center;gap:2px;direction:rtl;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--mq-green);border-top:1px solid rgba(0,0,0,.08);transition:opacity .18s ease,transform .18s ease}
+.mqr .mqDock.hide{background:transparent;border-top-color:transparent}
+.mqr .mqDock.hide>button:not(.mqDockTab){opacity:0;transform:translateY(14px);pointer-events:none}
+.mqr .mqDock>button{transition:opacity .18s ease,transform .18s ease}
+.mqr .mqDock .mqDockTab{position:absolute;top:-21px;left:50%;margin-left:-29px;width:58px;height:21px;min-height:21px;padding:0;display:grid;place-items:center;border-radius:12px 12px 0 0;background:var(--mq-green);color:#E7F5EF;touch-action:manipulation}
+.mqr .mqDock .mqDockTab svg{width:17px;height:17px;transition:transform .18s ease}
+.mqr .mqDock.hide .mqDockTab svg{transform:rotate(180deg)}
+html.dark .mqr .mqDock .mqDockTab{background:#13231D;color:#CFE9DE}
 .mqr .mqDock button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:44px;padding:2px;color:#E7F5EF;background:none;border:0;border-radius:12px}
 .mqr .mqDock button svg{width:20px;height:20px}
 .mqr .mqDock button.on{color:#8FF0CE}
