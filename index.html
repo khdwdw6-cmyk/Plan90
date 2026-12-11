@@ -6928,7 +6928,408 @@ var MQ=(function(){
     });
   }
 
+// ميداليات معدنية لامعة بحجر في النص — ٥ مستويات
+var M2 = {
+  1: { // برونزي
+    rim: ['#6B3F22', '#E0A46B', '#4A2A14'],
+    face: ['#C08452', '#7E4E2C', '#3E2210'],
+    hi: '#FFD9AE', line: '#2A1608',
+    gem: ['#FFD9A0', '#E08A2A', '#8A4A0C'], gemGlow: '#E08A2A', prong: '#E6BE86'
+  },
+  2: { // فضي دافي (بューter/pewter)
+    rim: ['#615F52', '#FAF6EA', '#43413A'],
+    face: ['#D8D2C2', '#9B9689', '#5E5B51'],
+    hi: '#FFFCF1', line: '#322F27',
+    gem: ['#FFFFFF', '#EFE4D0', '#B3A48C'], gemGlow: '#EFE4D0', prong: '#EDE6D6'
+  },
+  3: { // ذهبي
+    rim: ['#6E4A0F', '#FFE79A', '#4E3208'],
+    face: ['#E2B85E', '#A87B24', '#6A4A10'],
+    hi: '#FFF8D8', line: '#3A2705',
+    gem: ['#FFF3B8', '#FFC61A', '#A97400'], gemGlow: '#FFC61A', prong: '#F7DE96'
+  },
+  4: { // ماسي بارد وحاد
+    rim: ['#27557D', '#F4FCFF', '#16374F'],
+    face: ['#D2EDFB', '#6297BC', '#28506E'],
+    hi: '#FFFFFF', line: '#0A1A26',
+    gem: ['#FFFFFF', '#86DCFF', '#2179B8'], gemGlow: '#86DCFF', prong: '#EAF8FF'
+  },
+  5: { // أسطوري — حجر زمردي على معدن داكن بحشو ذهبي
+    rim: ['#04150F', '#2A7A63', '#020B08'],
+    face: ['#0B2A23', '#061A15', '#020D0A'],
+    hi: '#9FF3DA', line: '#D9B25E',
+    gem: ['#E9FFF6', '#06D6A0', '#04614A'], gemGlow: '#06D6A0', prong: '#E4C579', stone: true
+  }
+};
+
+function p2(list) { return list.map(function (p) { return p[0].toFixed(2) + ',' + p[1].toFixed(2); }).join(' '); }
+function ng2(n, r, rot, cx, cy) {
+  var a = [], i, ang;
+  for (i = 0; i < n; i++) { ang = (2 * Math.PI / n) * i + (rot || 0); a.push([cx + r * Math.sin(ang), cy - r * Math.cos(ang)]); }
+  return p2(a);
+}
+function dots2(n, r, rr, cx, cy, rot) {
+  var out = '', i, ang;
+  for (i = 0; i < n; i++) {
+    ang = (2 * Math.PI / n) * i + (rot || 0);
+    out += '<circle cx="' + (cx + r * Math.sin(ang)).toFixed(2) + '" cy="' + (cy - r * Math.cos(ang)).toFixed(2) + '" r="' + rr + '"/>';
+  }
+  return out;
+}
+
+function gemSVG(level, m, uid, cx, cy, r) {
+  var s = '';
+  // طوق المعدن الحاضن للحجر
+  var bez = r + 7;
+  s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + bez + '" fill="url(#' + uid + 'bez)" stroke="#000" stroke-opacity=".45" stroke-width="1.2"/>';
+  s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (bez - 2.4) + '" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1"/>';
+  for (var i = 0; i < 8; i++) {
+    var a = (Math.PI / 4) * i + Math.PI / 8;
+    var x1 = cx + (bez - 1) * Math.sin(a), y1 = cy - (bez - 1) * Math.cos(a);
+    s += '<circle cx="' + x1.toFixed(1) + '" cy="' + y1.toFixed(1) + '" r="2.6" fill="' + m.prong + '" stroke="#000" stroke-opacity=".4" stroke-width=".6"/>';
+    s += '<circle cx="' + (x1 - .8).toFixed(1) + '" cy="' + (y1 - .9).toFixed(1) + '" r="1.1" fill="#fff" fill-opacity=".8"/>';
+  }
+  // هالة
+  s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r + 12) + '" fill="' + m.gemGlow + '" opacity=".28" filter="url(#' + uid + 'glow)"/>';
+  // جسم الحجر (مثمن) + الأوجه
+  s += '<polygon points="' + ng2(8, r, Math.PI / 8, cx, cy) + '" fill="url(#' + uid + 'gem)"/>';
+  var facets = '';
+  for (var k = 0; k < 8; k++) {
+    var a1 = (2 * Math.PI / 8) * k + Math.PI / 8, a2 = (2 * Math.PI / 8) * (k + 1) + Math.PI / 8;
+    var p1 = [cx + r * Math.sin(a1), cy - r * Math.cos(a1)];
+    var p2v = [cx + r * Math.sin(a2), cy - r * Math.cos(a2)];
+    facets += '<polygon points="' + cx + ',' + cy + ' ' + p1[0].toFixed(2) + ',' + p1[1].toFixed(2) + ' ' + p2v[0].toFixed(2) + ',' + p2v[1].toFixed(2) +
+      '" fill="' + (k % 2 ? '#fff' : '#000') + '" fill-opacity="' + (k % 2 ? '.16' : '.13') + '"/>';
+  }
+  s += facets;
+  // حد الحجر
+  s += '<polygon points="' + ng2(8, r, Math.PI / 8, cx, cy) + '" fill="none" stroke="#fff" stroke-opacity=".65" stroke-width="1.4"/>';
+  s += '<polygon points="' + ng2(8, r * .55, Math.PI / 8, cx, cy) + '" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1"/>';
+  // لمعة
+  s += '<ellipse cx="' + (cx - r * .28) + '" cy="' + (cy - r * .34) + '" rx="' + (r * .3) + '" ry="' + (r * .19) + '" fill="#fff" opacity=".85" transform="rotate(-28 ' + (cx - r * .28) + ' ' + (cy - r * .34) + ')"/>';
+  s += '<circle cx="' + (cx + r * .3) + '" cy="' + (cy + r * .3) + '" r="' + (r * .1) + '" fill="#fff" opacity=".55"/>';
+  return s;
+}
+
+var P90_MC = 0;
+  function P90_MEDAL(level, size) {
+  var m = M2[level], uid = 'p9m' + (++P90_MC) + '_' + level;
+  var CX = 100, CY = 100, RIM = 92, FACE = 74, GEM = level === 5 ? 30 : 27;
+  var ring = '';
+  // نقش مشع من الحجر للخارج
+  for (var i = 0; i < 16; i++) {
+    var a = (2 * Math.PI / 16) * i;
+    var x1 = CX + (GEM + 12) * Math.sin(a), y1 = CY - (GEM + 12) * Math.cos(a);
+    var x2 = CX + (FACE - 6) * Math.sin(a), y2 = CY - (FACE - 6) * Math.cos(a);
+    ring += '<line x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '"/>';
+  }
+  var circles = '<circle cx="100" cy="100" r="' + (GEM + 10) + '"/><circle cx="100" cy="100" r="' + (FACE - 8) + '"/>';
+  var dots = dots2(level === 5 ? 12 : level === 4 ? 16 : level === 3 ? 12 : 8, FACE - 2, 1.9, CX, CY, Math.PI / 8);
+
+  var s = '<svg viewBox="0 0 200 200" width="' + size + '" height="' + size + '" xmlns="http://www.w3.org/2000/svg">';
+  s += '<defs>';
+  s += '<linearGradient id="' + uid + 'rim" x1="18%" y1="4%" x2="82%" y2="98%">' +
+    '<stop offset="0" stop-color="' + m.rim[1] + '"/><stop offset=".34" stop-color="' + m.rim[0] + '"/>' +
+    '<stop offset=".62" stop-color="' + m.rim[2] + '"/><stop offset=".86" stop-color="' + m.rim[0] + '"/>' +
+    '<stop offset="1" stop-color="' + m.rim[1] + '"/></linearGradient>';
+  s += '<radialGradient id="' + uid + 'face" cx="36%" cy="26%" r="88%">' +
+    '<stop offset="0" stop-color="' + m.face[0] + '"/><stop offset=".5" stop-color="' + m.face[1] + '"/>' +
+    '<stop offset="1" stop-color="' + m.face[2] + '"/></radialGradient>';
+  s += '<radialGradient id="' + uid + 'gem" cx="34%" cy="28%" r="78%">' +
+    '<stop offset="0" stop-color="' + m.gem[0] + '"/><stop offset=".55" stop-color="' + m.gem[1] + '"/>' +
+    '<stop offset="1" stop-color="' + m.gem[2] + '"/></radialGradient>';
+  s += '<linearGradient id="' + uid + 'edge" x1="6%" y1="0%" x2="70%" y2="100%">' +
+    '<stop offset="0" stop-color="' + m.hi + '" stop-opacity="1"/><stop offset=".45" stop-color="' + m.hi + '" stop-opacity=".12"/>' +
+    '<stop offset=".75" stop-color="' + m.hi + '" stop-opacity=".05"/><stop offset="1" stop-color="' + m.hi + '" stop-opacity=".85"/></linearGradient>';
+  s += '<linearGradient id="' + uid + 'gloss" x1="0%" y1="0%" x2="35%" y2="100%">' +
+    '<stop offset="0" stop-color="#fff" stop-opacity=".62"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>';
+  s += '<linearGradient id="' + uid + 'bez" x1="15%" y1="0%" x2="85%" y2="100%">' +
+    '<stop offset="0" stop-color="' + m.hi + '"/><stop offset=".5" stop-color="' + m.prong + '"/>' +
+    '<stop offset="1" stop-color="' + m.face[2] + '"/></linearGradient>';
+  s += '<radialGradient id="' + uid + 'vig" cx="50%" cy="46%" r="56%">' +
+    '<stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".42"/></radialGradient>';
+  s += '<filter id="' + uid + 'sh" x="-40%" y="-40%" width="180%" height="180%">' +
+    '<feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#000" flood-opacity=".5"/></filter>';
+  s += '<filter id="' + uid + 'glow" x="-70%" y="-70%" width="240%" height="240%"><feGaussianBlur stdDeviation="6"/></filter>';
+  s += '</defs>';
+
+  s += '<g filter="url(#' + uid + 'sh)">';
+  s += '<circle cx="100" cy="100" r="' + RIM + '" fill="url(#' + uid + 'rim)"/>';
+  s += '<circle cx="100" cy="100" r="' + (RIM - 1) + '" fill="none" stroke="url(#' + uid + 'edge)" stroke-width="2.6"/>';
+  s += '<circle cx="100" cy="100" r="' + (RIM - 9) + '" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="1.4"/>';
+  s += '<circle cx="100" cy="100" r="' + (FACE + 5) + '" fill="none" stroke="#000" stroke-opacity=".45" stroke-width="5"/>';
+  s += '<circle cx="100" cy="100" r="' + (FACE + 2) + '" fill="none" stroke="' + m.hi + '" stroke-opacity=".4" stroke-width="1.4"/>';
+  s += '<circle cx="100" cy="100" r="' + FACE + '" fill="url(#' + uid + 'face)"/>';
+  s += '<circle cx="100" cy="100" r="' + FACE + '" fill="none" stroke="#000" stroke-opacity=".4" stroke-width="1.8"/>';
+
+  // نقش محفور
+  s += '<g fill="none" stroke="#000" stroke-opacity=".5" stroke-width="2.2" transform="translate(1,1.2)">' + circles + ring + '</g>';
+  s += '<g fill="none" stroke="' + (level === 5 ? m.line : m.hi) + '" stroke-opacity="' + (level === 5 ? '.95' : '.62') + '" stroke-width="1.5" stroke-linejoin="round">' + circles + ring + '</g>';
+  s += '<g fill="' + (level === 5 ? m.line : m.line) + '" fill-opacity=".62">' + dots + '</g>';
+
+  // تعميق الحواف
+  s += '<circle cx="100" cy="100" r="' + FACE + '" fill="url(#' + uid + 'vig)"/>';
+  // الحجر
+  s += gemSVG(level, m, uid, CX, CY, GEM);
+
+  // لمعة زجاجية عامة
+  s += '<ellipse cx="64" cy="50" rx="30" ry="16" fill="url(#' + uid + 'gloss)" opacity=".75" transform="rotate(-22 64 50)"/>';
+  s += '<path d="M26 80 A 86 86 0 0 1 96 14" fill="none" stroke="#fff" stroke-opacity=".42" stroke-width="2.6" stroke-linecap="round"/>';
+  s += '<path d="M104 186 A 86 86 0 0 0 174 120" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="2" stroke-linecap="round"/>';
+  s += '<path d="M30 148 A 84 84 0 0 0 170 148" fill="none" stroke="#fff" stroke-opacity=".10" stroke-width="9"/>';
+  s += '</g></svg>';
+  return s;
+}
+
+
+  /* ==================== كارت التقدّم (مستويات · نجوم · امتيازات) ==================== */
+  var PG = { d: null, err: '', busy: false, tried: false };
+  var PG_LV = [
+    { n: 'برونزي', c: '#A9714B', fr: 'linear-gradient(180deg,#E8C6A8,#A9714B 45%,#D9AE8C 62%,#8A5836)' },
+    { n: 'فضي',    c: '#7C7A6C', fr: 'linear-gradient(180deg,#FAF6EA,#9B9689 45%,#EDE6D6 62%,#615F52)' },
+    { n: 'ذهبي',   c: '#B57E22', fr: 'linear-gradient(180deg,#F3DCA8,#B9822B 45%,#E8C877 62%,#8E611C)' },
+    { n: 'ماسي',   c: '#2E7FA8', fr: 'linear-gradient(180deg,#DCF1FD,#6297BC 45%,#D2EDFB 62%,#27557D)' },
+    { n: 'أسطوري', c: '#0C4137', fr: 'linear-gradient(180deg,#D9C98F,#8A7333 45%,#C9B472 62%,#6B5726)' }
+  ];
+  var PG_PERKS = [
+    { t: 'الميدالية والشارات السبعة', lv: 1 },
+    { t: 'إطار الميدالية حول صورة بروفايلك', lv: 2 },
+    { t: 'ميداليتك جنب اسمك في المجتمع', lv: 3 },
+    { t: 'إطار بحواف ماسية', lv: 4 },
+    { t: 'إطار وعلامة بنقشة الأساطير', lv: 5 }
+  ];
+  var PG_WORD = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس'];
+  var PG_LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 018 0v3"/></svg>';
+  function pgWord(n) { return PG_WORD[Math.max(1, Math.min(5, n || 1)) - 1]; }
+  function pgLv(d) { return PG_LV[Math.max(1, Math.min(5, (d && d.level) || 1)) - 1]; }
+  function pgStreakTxt(d) {
+    var s2 = d.streak || 0, b2 = ar(d.best_streak || 0);
+    return s2 > 0 ? ('سلسلة ' + ar(s2) + ' يوم ورا بعض · أطول سلسلة ' + b2) : ('مفيش سلسلة حاليًا · أطول سلسلة ' + b2);
+  }
+  function pgPaint() {
+    var el = document.getElementById('pgCard');
+    if (!el) return;
+    var y = window.scrollY;
+    el.outerHTML = pgCardHTML();
+    window.scrollTo(0, y);
+  }
+  function pgLoad(force) {
+    if (!db.token || PG.busy) return;
+    if (!force && (PG.d || PG.tried)) return;
+    PG.tried = true; PG.busy = true;
+    Sync.rpc('progress_state', { p_token: db.token }).then(function (r) {
+      PG.busy = false;
+      if (r && r.status === 'ok') { PG.d = r; PG.err = ''; } else { PG.err = 'token'; }
+      pgPaint();
+    }).catch(function () { PG.busy = false; PG.err = 'net'; pgPaint(); });
+  }
+  function pgCardHTML() {
+    if (!PG.d) {
+      var msg = !db.token ? 'سجّل دخولك عشان كارتك يتحفظ ويتزامن بين أجهزتك.'
+        : PG.err ? 'مش قادرين نجيب تقدّمك دلوقتي — جرّب تحديث الصفحة.'
+        : 'بنجهّز كارتك…';
+      return '<div class="sec" id="pgCard"><div class="sec-head"><h2>كارت التقدّم</h2></div>' +
+        '<div class="fd-note">' + msg + '</div></div>';
+    }
+    var d = PG.d, lv = pgLv(d), done = Math.min(90, d.completed || 0), pct = Math.round(done / 90 * 100);
+    var nx = d.next_at, nextName = (d.level < 5) ? PG_LV[d.level].n : '';
+    var left = d.level >= 5 ? 0 : Math.max(0, (nx || 90) - done);
+    var head = d.level >= 5 ? 'أعلى مستوى' : 'فاضل ' + ar(left) + ' يوم';
+    var stars = '', i;
+    for (i = 0; i < 3; i++) stars += '<i class="' + (i < (d.stars || 0) ? 'on' : '') + '">' + (i < (d.stars || 0) ? '★' : '☆') + '</i>';
+    var perks = PG_PERKS.map(function (pp) {
+      var on = d.level >= pp.lv;
+      return '<div class="pgc-perk' + (on ? '' : ' off') + '"><div class="pgc-ic">' + (on ? '✓' : PG_LOCK) + '</div>' +
+        '<div class="pgc-tx"><b>' + pp.t + '</b><span>' + (on ? 'اتفتح' : 'يفتح عند مستوى ' + PG_LV[pp.lv - 1].n) + '</span></div></div>';
+    }).join('');
+    return '<div class="sec" id="pgCard"><div class="sec-head"><h2>كارت التقدّم</h2><span class="meta">' + head + '</span></div>' +
+      '<div class="pgc" style="border-color:' + lv.c + '40">' +
+        '<div class="pgc-gloss"></div>' +
+        '<div class="pgc-top">' +
+          '<div class="pgc-med">' + P90_MEDAL(d.level, 56) + '</div>' +
+          '<div class="pgc-tt"><b style="color:' + lv.c + '">' + lv.n + '</b>' +
+            '<span>المستوى ' + pgWord(d.level) + ' من خمسة · ' + ar(done) + ' يوم إنجاز</span></div>' +
+          '<div class="pgc-stars">' + stars + '</div>' +
+        '</div>' +
+        '<div class="pgc-barf" style="background:' + lv.fr + '"><div class="pgc-bar"><i style="width:' + pct + '%"></i></div></div>' +
+        '<div class="pgc-meta"><span>' + ar(done) + ' من ' + ar(90) + ' يوم</span><span>' +
+          (d.level >= 5 ? 'وصلت لأعلى مستوى' : nextName + ' من ' + ar(nx) + ' يوم إنجاز') + '</span></div>' +
+        '<div class="pgc-strk">' + pgStreakTxt(d) + ' · كل ' + ar(7) + ' أيام ورا بعض = نجمة</div>' +
+        '<div class="pgc-perks">' + perks + '</div>' +
+        '<button class="btn week-share pgc-btn" data-pgimg="1"><span class="ico">' + I.spark + '</span> اعمل كارت التقدّم وشاركه</button>' +
+      '</div></div>';
+  }
+  function pgMedalImg(level, size, cb) {
+    var svg = P90_MEDAL(level, size);
+    var img = new Image();
+    img.onload = function () { cb(img); };
+    img.onerror = function () { cb(null); };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+  function drawProgressCard(cb) {
+    var d = PG.d, lv = pgLv(d), done = Math.min(90, d.completed || 0), pct = done / 90;
+    var W = 1080, H = 1350;
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var x = cv.getContext('2d');
+    var bg = '#F8FBFA', ink = '#0C4137', mut = '#5C7C73', tile = '#FFFFFF', edge = 'rgba(12,65,55,.09)';
+    var mint = '#06D6A0', deep = '#0C4137';
+    function rr(px, py, pw, ph, r) {
+      x.beginPath();
+      x.moveTo(px + r, py); x.lineTo(px + pw - r, py); x.quadraticCurveTo(px + pw, py, px + pw, py + r);
+      x.lineTo(px + pw, py + ph - r); x.quadraticCurveTo(px + pw, py + ph, px + pw - r, py + ph);
+      x.lineTo(px + r, py + ph); x.quadraticCurveTo(px, py + ph, px, py + ph - r);
+      x.lineTo(px, py + r); x.quadraticCurveTo(px, py, px + r, py); x.closePath();
+    }
+    x.fillStyle = bg; x.fillRect(0, 0, W, H);
+    x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = '#0F7A5F'; x.beginPath(); x.arc(150, 108, 44, 0, Math.PI * 2); x.fill();
+    x.save(); x.direction = 'rtl'; x.fillStyle = '#EAFBF4'; x.font = '700 30px PlexArabic, sans-serif'; x.textAlign = 'center';
+    x.fillText('٩٠', 150, 112); x.restore();
+    x.textAlign = 'right'; x.fillStyle = ink; x.font = '600 46px PlexArabic, sans-serif';
+    x.fillText('خطة ٩٠ يوم', 934, 92);
+    x.fillStyle = mut; x.font = '400 30px PlexArabic, sans-serif';
+    x.fillText((db.student && db.student.name ? db.student.name : '') + ' · كارت التقدّم', 934, 140);
+
+    x.fillStyle = tile; x.strokeStyle = lv.c; x.lineWidth = 6;
+    rr(W / 2 - 420, 200, 840, 360, 46); x.fill(); x.stroke();
+    x.fillStyle = lv.c; x.font = '700 60px PlexArabic, sans-serif';
+    x.fillText(lv.n, W / 2, 470);
+    x.fillStyle = mut; x.font = '400 30px PlexArabic, sans-serif';
+    x.fillText('المستوى ' + pgWord(d.level) + ' من خمسة · ' + ar(done) + ' يوم إنجاز', W / 2, 522);
+
+    var bx = 140, bw = 800, by = 610, bh = 30;
+    x.fillStyle = edge; rr(bx, by, bw, bh, 15); x.fill();
+    if (pct > 0) { x.fillStyle = mint; rr(bx + bw - Math.max(bh, bw * pct), by, Math.max(bh, bw * pct), bh, 15); x.fill(); }
+
+    x.fillStyle = mut; x.font = '400 28px PlexArabic, sans-serif';
+    x.textAlign = 'right'; x.fillText(ar(done) + ' من ' + ar(90) + ' يوم', 940, 676);
+    x.textAlign = 'left';
+    x.fillText(d.level >= 5 ? 'وصلت لأعلى مستوى' : (PG_LV[d.level].n + ' من ' + ar(d.next_at) + ' يوم إنجاز'), 140, 676);
+
+    var sx = W / 2, sy = 768;
+    for (var i = 0; i < 3; i++) {
+      var on = i < (d.stars || 0), px = sx + (i - 1) * 96;
+      x.save(); x.direction = 'ltr'; x.font = '700 74px sans-serif'; x.textAlign = 'center';
+      x.fillStyle = on ? '#C08A2E' : edge;
+      x.fillText(on ? '★' : '☆', px, sy); x.restore();
+    }
+    x.textAlign = 'center';
+    x.fillStyle = mut; x.font = '400 28px PlexArabic, sans-serif';
+    x.fillText(pgStreakTxt(d), W / 2, sy + 74);
+
+    var badges = d.badges || [], got = 0, k;
+    for (k = 0; k < badges.length; k++) if (badges[k].on) got++;
+    x.fillStyle = ink; x.font = '600 32px PlexArabic, sans-serif';
+    x.fillText('الأوسمة · ' + ar(got) + ' من ' + ar(badges.length), W / 2, 900);
+    var BG_SHORT = { st3: '٣ أيام', st7: 'أسبوع', st30: 'شهر', pg100: '١٠٠ صفحة', hd7: '٧ حديث', ad30: '٣٠ أذكار', day90: 'الخطة' };
+    var n = badges.length || 7, r = 44, gap2 = 22, tw = n * (r * 2) + (n - 1) * gap2, x0 = W / 2 - tw / 2 + r;
+    badges.forEach(function (b, i2) {
+      var cx2 = x0 + (n - 1 - i2) * (r * 2 + gap2);
+      x.beginPath(); x.arc(cx2, 1000, r, 0, Math.PI * 2);
+      x.fillStyle = b.on ? 'rgba(15,122,95,.14)' : '#FFFFFF'; x.fill();
+      x.strokeStyle = b.on ? '#0F7A5F' : edge; x.lineWidth = b.on ? 4 : 3; x.stroke();
+      x.save(); x.direction = 'ltr'; x.textAlign = 'center';
+      x.fillStyle = b.on ? '#0B6B53' : '#B9C9C4';
+      x.font = '700 40px sans-serif'; x.fillText(b.on ? '✓' : '·', cx2, 1002); x.restore();
+    });
+    x.textAlign = 'center';
+    badges.forEach(function (b, i3) {
+      var cx3 = x0 + (n - 1 - i3) * (r * 2 + gap2);
+      x.fillStyle = b.on ? '#0B6B53' : mut;
+      x.font = '400 22px PlexArabic, sans-serif';
+      x.fillText(BG_SHORT[b.id] || b.name, cx3, 1076);
+    });
+
+    x.fillStyle = deep; rr(W / 2 - 340, 1160, 680, 92, 46); x.fill();
+    x.fillStyle = mint; x.font = '600 34px PlexArabic, sans-serif'; x.textAlign = 'center';
+    x.fillText(d.level >= 5 ? 'وصلت لأعلى مستوى' : ('فاضل ' + ar(Math.max(0, (d.next_at || 90) - done)) + ' يوم وتوصل ' + PG_LV[Math.min(4, d.level)].n), W / 2, 1208);
+
+    x.fillStyle = mut; x.font = '400 26px PlexArabic, sans-serif';
+    x.fillText('كارت التقدّم · خطة ٩٠ يوم', W / 2, H - 74);
+
+    pgMedalImg(d.level, 190, function (img) {
+      if (img) { try { x.drawImage(img, W / 2 - 95, 250, 190, 190); } catch (e) { } }
+      cb(cv);
+    });
+  }
+  function pgCardBlob(cv, cb) {
+    if (cv.toBlob) cv.toBlob(cb, 'image/png');
+    else {
+      var d2 = cv.toDataURL('image/png').split(',')[1], bin = atob(d2), arr = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      cb(new Blob([arr], { type: 'image/png' }));
+    }
+  }
+  function downloadPgCard(cv) {
+    pgCardBlob(cv, function (blob) {
+      var u = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = u; a.download = 'plan90-progress.png'; document.body.appendChild(a); a.click();
+      setTimeout(function () { a.remove(); URL.revokeObjectURL(u); }, 4000);
+    });
+  }
+  function sharePgCard(cv) {
+    pgCardBlob(cv, function (blob) {
+      var f = null;
+      try { f = new File([blob], 'plan90-progress.png', { type: 'image/png' }); } catch (e) { f = null; }
+      if (f && navigator.canShare && navigator.canShare({ files: [f] })) {
+        navigator.share({ files: [f], title: 'كارت التقدّم · خطة ٩٠ يوم' }).catch(function () { });
+      } else downloadPgCard(cv);
+    });
+  }
+  function openProgressCard() {
+    if (!PG.d) return;
+    drawProgressCard(function (cv) {
+      var old = document.getElementById('pgCardBox'); if (old) old.remove();
+      var dlg = document.createElement('dialog');
+      dlg.id = 'pgCardBox'; dlg.className = 'wc-dlg';
+      dlg.innerHTML = '<div class="wc-sheet" aria-label="كارت التقدّم">' +
+        '<div class="wc-head"><b>كارت التقدّم</b><button class="wc-x" data-wc="close" aria-label="اقفل">×</button></div>' +
+        '<div class="wc-img"></div>' +
+        '<div class="wc-acts"><button class="btn" data-wc="share">شارك على واتساب</button>' +
+        '<button class="btn ghost" data-wc="save">نزّل الصورة</button></div>' +
+        '<div class="wc-note">الصورة بتتولد على جهازك — مفيش رفع لأي مكان.</div></div>';
+      document.body.appendChild(dlg);
+      var holder = dlg.querySelector('.wc-img'); cv.className = 'wc-canvas'; holder.appendChild(cv);
+      try { dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); }
+      dlg.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('[data-wc]') : null;
+        if (!b) { if (e.target === dlg) dlg.close(); return; }
+        var a = b.getAttribute('data-wc');
+        if (a === 'close') { dlg.close(); return; }
+        if (a === 'save') { downloadPgCard(cv); return; }
+        if (a === 'share') { sharePgCard(cv); return; }
+      });
+      dlg.addEventListener('close', function () { dlg.remove(); }, { once: true });
+    });
+  }
+
+  /* ==================== منصة التتويج ==================== */
+  function qzPodium(title, rows) {
+    var h = '<div class="qz-board qz-pod"><h3>' + I.trophy + esc(title) + '</h3>';
+    if (rows === null) return h + '<div class="fd-sk"></div></div>';
+    if (!rows.length) return h + '<div class="qz-none">لسه محدش سجّل نقاط</div></div>';
+    var order = [1, 0, 2], out = '', i;
+    for (i = 0; i < order.length; i++) {
+      var r = rows[order[i]];
+      if (!r) continue;
+      var rank = order[i] + 1;
+      var lv = Math.max(1, Math.min(5, r.level || 1));
+      var u = fdMediaURL(r.avatar);
+      var face = u ? '<img src="' + esc(u) + '" alt="" loading="lazy">'
+        : '<div class="qzp-ini">' + esc(String(r.name || '؟').trim().charAt(0) || '؟') + '</div>';
+      out += '<div class="qzp-col qzp-p' + rank + '">' +
+        '<div class="qzp-plat">' +
+          '<div class="qzp-av lv' + lv + '">' + face + '</div>' +
+          '<div class="qzp-nm">' + esc(r.name) + '</div>' +
+          '<div class="qzp-pt">' + ar(r.points) + ' نقطة</div>' +
+          '<div class="qzp-med">' + P90_MEDAL(lv, rank === 1 ? 56 : (rank === 2 ? 48 : 42)) + '</div>' +
+        '</div></div>';
+    }
+    return h + '<div class="qzp-stage">' + out + '</div></div>';
+  }
+
   function meView() {
+    pgLoad();
     var t = activeDay(), done = totalComplete(), st = streak(), pg = 0, k;
     for (k in db.pages) pg += db.pages[k];
     return '<div class="sec" style="padding-top:20px"><div style="font-family:var(--font-body);font-weight:600;font-size:19px;line-height:1.7;padding:2px 0 4px">' + (db.student.name || '') + '</div><div class="muted" style="font-size:12.5px;padding-bottom:4px">' + (db.student.phone || '') + '</div></div>' +
@@ -6938,7 +7339,7 @@ var MQ=(function(){
       '<div class="stat"><div class="k">' + ar(pg) + '</div><div class="l">صفحة قرآن</div></div>' +
       '<div class="stat"><div class="k" dir="ltr" style="text-align:right">' + ar(doneCount(t)) + '/' + ar(actsOf(t).length) + '</div><div class="l">مهام النهاردة</div></div>' +
       '</div>' +
-      streakView() + weeklyCard() + khatmaCard() + soundCard() +
+      pgCardHTML() + weeklyCard() + khatmaCard() + soundCard() +
       '<div class="sec"><div class="sec-head"><h2>مواعيدك</h2></div><div class="list">' +
       '<button class="rowlink" data-slots="1"><span class="ico">' + I.cal + '</span><span class="tx"><b>المواعيد الثابتة</b><small>' + slotsCount(db.slots) + '</small></span><span class="go">' + I.back + '</span></button>' +
       '<button class="rowlink" data-exams="1"><span class="ico">' + I.cal + '</span><span class="tx"><b>مواعيد امتحاناتك</b><small>' + examsStatus() + '</small></span><span class="go">' + I.back + '</span></button>' +
@@ -8772,6 +9173,8 @@ var MQ=(function(){
   view.addEventListener('click', function (e) {
     var wb = e.target.closest ? e.target.closest('[data-weekimg]') : null;
     if (wb) { e.preventDefault(); openWeekCard(); return; }
+    var pb = e.target.closest ? e.target.closest('[data-pgimg]') : null;
+    if (pb) { e.preventDefault(); openProgressCard(); return; }
     var b = e.target.closest ? e.target.closest('[data-juz],[data-juzreset]') : null;
     if (!b) return;
     if (b.hasAttribute('data-juzreset')) { db.juz = {}; MQ.reset(); save(); render(); return; }
@@ -9315,7 +9718,7 @@ var MQ=(function(){
   }
   function qzBoardInner() { return qzCard('متصدّرون الخطة كاملة', QZ.top); }
   function qzBoard() { return '<div id="qz-board-slot">' + qzBoardInner() + '</div>'; }
-  function qzRankCard() { return qzCard('متصدّرون النهاردة', qzRk.data); }
+  function qzRankCard() { return qzPodium('متصدّرون النهاردة', qzRk.data); }
   function qzRankPaint() {
     var slot = document.getElementById('qz-rk-slot');
     if (slot) slot.innerHTML = qzRankCard();
@@ -9323,7 +9726,7 @@ var MQ=(function(){
   function qzLoadRank() {
     if (qzRk.at && Date.now() - qzRk.at < 60000) return;
     qzRk.at = Date.now();
-    qzRpc('quiz_top3_day').then(function (r) {
+    qzRpc('quiz_top3_day_lv').then(function (r) {
       qzRk.data = (r && r.status === 'ok') ? (r.top || []) : [];
       qzRankPaint();
     }).catch(function () { qzRk.data = []; qzRankPaint(); });
@@ -17521,5 +17924,61 @@ html.dark .mqVerse.mqRs,html.dark .mqVerse.mqRe{border-color:#E2BA6E}
 .nb-item .tx em{display:block;font-style:normal;font-size:11px;color:var(--muted);margin-top:5px}
 html.dark .nb-ic{background:rgba(105,223,183,.14);color:#69DFB7}
 </style>
-</body>
+<style id="p90-prog">
+/* ============ كارت التقدّم ============ */
+.pgc{position:relative;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:15px 14px 14px;
+  box-shadow:0 1px 2px rgba(12,65,55,.06)!important}
+.pgc-gloss{position:absolute;inset:0;pointer-events:none;background:linear-gradient(133deg,rgba(255,255,255,.55),rgba(255,255,255,0) 44%)}
+.pgc-top{display:flex;align-items:center;gap:11px;position:relative}
+.pgc-med{flex:none;line-height:0}
+.pgc-med svg{display:block}
+.pgc-tt{flex:1;min-width:0}
+.pgc-tt b{display:block;font-size:17px;font-weight:700;line-height:1.3}
+.pgc-tt span{display:block;font-size:11px;color:var(--muted);margin-top:3px}
+.pgc-stars{flex:none;display:flex;gap:3px;font-size:17px;line-height:1;direction:ltr}
+.pgc-stars i{font-style:normal;color:rgba(12,65,55,.20)}
+.pgc-stars i.on{color:#C08A2E}
+.pgc-barf{position:relative;padding:4px;border-radius:99px;margin:14px 0 7px;
+  box-shadow:0 1px 3px rgba(0,0,0,.14)!important}
+.pgc-bar{position:relative;height:11px;border-radius:99px;background:rgba(12,65,55,.13);overflow:hidden}
+.pgc-bar i{position:absolute;top:0;bottom:0;right:0;border-radius:99px;background:linear-gradient(180deg,#12A37E,#06D6A0 58%,#0A8065)}
+.pgc-bar i:after{content:'';position:absolute;inset:0;border-radius:99px;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0) 58%)}
+.pgc-meta{display:flex;justify-content:space-between;gap:8px;font-size:10.5px;color:var(--muted)}
+.pgc-strk{margin-top:9px;font-size:11px;color:var(--ink2)}
+.pgc-perks{margin-top:11px;border-top:1px solid var(--line)}
+.pgc-perk{display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:1px solid var(--line)}
+.pgc-perk:last-child{border-bottom:0}
+.pgc-ic{flex:none;width:25px;height:25px;border-radius:9px;display:grid;place-items:center;background:rgba(15,122,95,.12);color:#0B6B53}
+.pgc-ic svg{width:12px;height:12px}
+.pgc-perk.off .pgc-ic{background:rgba(12,65,55,.05);color:#A7BAB4}
+.pgc-tx{min-width:0}
+.pgc-tx b{display:block;font-size:12px;font-weight:600;color:var(--ink)}
+.pgc-perk.off .pgc-tx b{color:#8AA39D}
+.pgc-tx span{display:block;font-size:10px;color:var(--muted);margin-top:1px}
+.pgc-btn{width:100%;margin-top:12px}
+
+/* ============ منصة التتويج ============ */
+.qz-pod{padding-bottom:12px!important}
+.qzp-stage{display:flex;align-items:flex-end;gap:8px;margin-top:14px}
+.qzp-col{flex:1 1 0;min-width:0}
+.qzp-plat{position:relative;width:100%;border-radius:13px 13px 6px 6px;display:flex;flex-direction:column;align-items:center;
+  padding:8px 5px 12px;box-sizing:border-box;border-top:3px solid rgba(255,255,255,.6);
+  box-shadow:inset 0 -7px 11px rgba(0,0,0,.22),inset 0 3px 0 rgba(255,255,255,.16),0 4px 9px rgba(12,65,55,.18)!important}
+.qzp-plat:after{content:'';position:absolute;inset:0;border-radius:inherit;border:1px solid rgba(0,0,0,.16);pointer-events:none}
+.qzp-p1 .qzp-plat{height:196px;background:linear-gradient(180deg,#F9E8BE 0%,#E2B85E 32%,#B9822B 64%,#8A5F19 90%,#6E4A12 100%)}
+.qzp-p2 .qzp-plat{height:174px;background:linear-gradient(180deg,#F2F7F6 0%,#CDDAD8 30%,#8FA3A0 62%,#647A76 90%,#51635F 100%)}
+.qzp-p3 .qzp-plat{height:156px;background:linear-gradient(180deg,#F6E1CD 0%,#D9AE8C 32%,#B47A52 64%,#8A5836 90%,#6E4429 100%)}
+.qzp-av{width:44px;height:44px;border-radius:50%;padding:2.5px;box-sizing:border-box;flex:none;display:block}
+.qzp-av img,.qzp-av .qzp-ini{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;background:#fff;border:2px solid #fff;box-sizing:border-box}
+.qzp-av .qzp-ini{display:grid;place-items:center;font-size:15px;font-weight:600;color:#0C4137;background:#EAF3F0}
+.qzp-av.lv1{background:linear-gradient(150deg,#F3DCC6,#B47A52 45%,#7E4E2C 70%,#E0BE9E)}
+.qzp-av.lv2{background:linear-gradient(150deg,#FAF6EA,#9B9689 45%,#615F52 70%,#EDE6D6)}
+.qzp-av.lv3{background:linear-gradient(150deg,#FBE9BC,#C08A2E 45%,#8A5F19 70%,#E7C87F)}
+.qzp-av.lv4{background:linear-gradient(150deg,#EAF8FF,#6297BC 45%,#27557D 70%,#D2EDFB)}
+.qzp-av.lv5{background:linear-gradient(150deg,#9FF3DA,#0C4137 45%,#04241C 70%,#D9B25E)}
+.qzp-nm{font-size:12px;font-weight:700;color:rgba(0,0,0,.68);margin-top:5px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.qzp-pt{font-size:10px;color:rgba(0,0,0,.5);margin-top:1px;font-variant-numeric:tabular-nums}
+.qzp-med{position:relative;margin-top:6px;line-height:0}
+.qzp-med svg{display:block}
+</style></body>
 </html>
