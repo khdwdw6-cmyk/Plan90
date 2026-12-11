@@ -4972,7 +4972,7 @@ var Sync = (function () {
   var _revCache = null, _revKey = '';
   function revSignature() {
     var a = subjectsList(), out = [];
-    for (var i = 0; i < a.length; i++) out.push(a[i].n + '@' + a[i].d);
+    for (var i = 0; i < a.length; i++) out.push(a[i].n + '@' + a[i].d + '#' + a[i].s);
     return out.join('|');
   }
   var REV_MAXDAY = 2;   // أقصى عدد مواد في يوم مراجعة واحد
@@ -8099,7 +8099,7 @@ var MQ=(function(){
     if (!a.length) {
       if (db.examsAsked) return '';
       return '<div class="rrev"><div class="rt">' + I.cal + ' خطة المراجعة</div>' +
-        '<div class="rx">ضيف موادك ومواعيد امتحاناتها، وهنقسّم لك المراجعة على الأيام اللي قبل كل امتحان — كل يوم فيه جزء محدد بدل ما تراجع كله في ليلة.</div>' +
+        '<div class="rx">ضيف موادك ومواعيد امتحاناتها، وهنوزّع لك المراجعة من النهاردة لحد كل امتحان — كل يوم فيه جزء محدد بدل ما تراجع كله في ليلة.</div>' +
         '<div class="racts"><button class="btn" data-exam-now="1">ضيف موادك</button>' +
         '<button class="btn ghost" data-exam-later="1">بعدين</button></div></div>';
     }
