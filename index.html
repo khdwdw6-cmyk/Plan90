@@ -6397,7 +6397,8 @@ var MQ=(function(){
     if (S.slots === 'exams') { tabbar.style.display = 'none'; topbar.innerHTML = ''; view.innerHTML = examsView(); bindExams(); return; }
     if (S.slots) { tabbar.style.display = 'none'; topbar.innerHTML = ''; view.innerHTML = slotsView(S.slots); bindSlots(); return; }
     tabbar.style.display = ''; topbar.style.display = '';
-    if (S.inbox) { topbar.innerHTML = topbarHTML(); view.innerHTML = inboxView(); bindInbox(); nbBellPaint(); return; }
+    if (S.inbox) { var _pfi = document.getElementById('pfoot'); if (_pfi) _pfi.style.display = 'none';
+      topbar.innerHTML = topbarHTML(); view.innerHTML = inboxView(); bindInbox(); nbBellPaint(); return; }
     topbar.innerHTML = topbarHTML();
     nav();
     nbUnread();
@@ -8109,7 +8110,9 @@ var MQ=(function(){
     if (t.closest('[data-fdlogin]')) { e.preventDefault(); mode = 'old'; window.__p90gate = 1; render(); window.scrollTo(0, 0); return; }
     if (t.closest('[data-gateback]')) { e.preventDefault(); window.__p90gate = 0; render(); window.scrollTo(0, 0); return; }
     if (t.closest('[data-notifopen]')) { e.preventDefault(); S.inbox = true; NB.items = null; NB.err = ''; render(); window.scrollTo(0, 0); nbLoad(); return; }
-    if (t.closest('[data-notifclose]')) { e.preventDefault(); S.inbox = false; render(); window.scrollTo(0, 0); return; }
+    if (t.closest('[data-notifclose]')) { e.preventDefault(); S.inbox = false;
+      var _pfc = document.getElementById('pfoot'); if (_pfc) _pfc.style.display = '';
+      render(); window.scrollTo(0, 0); return; }
     if (t.closest('[data-stopen]')) {
       e.preventDefault();
       if (S.set) { S.set = false; render(); window.scrollTo(0, 0); return; }
