@@ -8,7 +8,7 @@
    ========================================================================== */
 'use strict';
 
-var VERSION = 'plan90-v8-2026-12-12-rank2';
+var VERSION = 'plan90-v8-2026-12-12-inbox';
 var CORE = [
   './',
   './index.html',

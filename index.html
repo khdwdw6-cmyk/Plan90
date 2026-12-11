@@ -6141,9 +6141,90 @@ var MQ=(function(){
   var view = document.getElementById('view');
   var tabbar = document.getElementById('tabbar');
   var topbar = document.getElementById('topbar');
-  var S = { tab: (window.__TAB || 'today'), dayView: null, field: 0, month: 0, admin: false, adh: 'morning', adhDay: null, set: false };
+  var S = { tab: (window.__TAB || 'today'), dayView: null, field: 0, month: 0, admin: false, adh: 'morning', adhDay: null, set: false, inbox: false };
   var mode = 'new';
   var legacy = null;   // {name, sameDevice, forced, ident}
+
+  /* ==================== صندوق الإشعارات ====================
+     كل إشعار اتبعت بيتسجل في جدول notices ومش بيتمسح. الصندوق بيقراه بالصفحات
+     (٢٠ في المرة) من الأحدث للأقدم، وفيه علامة «فيه جديد» على الجرس. */
+  var NB = { items: null, more: false, unread: 0, err: '', at: 0, lastId: null };
+  var BELL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><path d="M18 8a6 6 0 10-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.3 20a2 2 0 003.4 0"/></svg>';
+
+  function nbBellPaint() {
+    var b = document.getElementById('p90bell');
+    if (!b) return;
+    b.classList.toggle('has', NB.unread > 0);
+    b.setAttribute('aria-label', NB.unread > 0 ? ('الإشعارات · ' + ar(NB.unread) + ' جديد') : 'الإشعارات');
+    var d = b.querySelector('.nb-dot');
+    if (NB.unread > 0 && !d) { d = document.createElement('i'); d.className = 'nb-dot'; d.setAttribute('aria-hidden', 'true'); b.appendChild(d); }
+    else if (NB.unread <= 0 && d) d.parentNode.removeChild(d);
+  }
+  function nbUnread() {
+    if (!Sync.on() || !db.token) return;
+    if (NB.at && Date.now() - NB.at < 60000) { nbBellPaint(); return; }
+    NB.at = Date.now();
+    Sync.rpc('notices_unread', { p_token: db.token }).then(function (r) {
+      if (r && r.status === 'ok') { NB.unread = r.unread || 0; nbBellPaint(); }
+    }).catch(function () {});
+  }
+  function nbTime(iso) {
+    try { return relTime(iso); } catch (e) { return ''; }
+  }
+  function nbItem(n) {
+    return '<button class="nb-item" data-nburl="' + esc(n.url || '') + '">' +
+      '<span class="nb-ic">' + BELL_ICON + '</span>' +
+      '<span class="tx"><b>' + esc(n.title) + '</b><small>' + esc(n.body) + '</small><em>' + esc(nbTime(n.created_at)) + '</em></span>' +
+      '</button>';
+  }
+  function inboxView() {
+    var h = '<div class="sec" style="padding-top:10px"><div class="sec-head"><h2>الإشعارات</h2>' +
+      '<button class="meta" data-notifclose="1" style="color:var(--emerald)">رجوع</button></div></div>';
+    if (NB.err) return h + '<div class="fd-note">' + esc(NB.err) + '</div>';
+    if (NB.items === null) return h + '<div class="list" style="padding:14px 18px"><div class="fd-sk"></div><div class="fd-sk"></div><div class="fd-sk"></div></div>';
+    if (!NB.items.length) return h + '<div class="fd-note">لسه مفيش إشعارات. أي إشعار يوصلك هيتحفظ هنا ومش هيتمسح.</div>';
+    h += '<div class="list nb-list">' + NB.items.map(nbItem).join('') + '</div>';
+    if (NB.more) h += '<div style="padding:4px 18px 18px"><button class="btn ghost" id="nb-more" style="width:100%">تحميل الأقدم</button></div>';
+    return h;
+  }
+  function nbPaint() {
+    var v = document.getElementById('view');
+    if (v && S.inbox) { v.innerHTML = inboxView(); nbBindItems(); }
+  }
+  function nbLoad() {
+    if (!Sync.on() || !db.token) { NB.items = []; NB.err = 'محتاج نت عشان تجيب الإشعارات.'; nbPaint(); return; }
+    Sync.rpc('notices_page', { p_token: db.token, p_before: null, p_limit: 20 }).then(function (r) {
+      if (!r || r.status !== 'ok') { NB.items = []; NB.err = 'مش قادرين نجيب الإشعارات دلوقتي.'; nbPaint(); return; }
+      NB.items = r.items || []; NB.more = !!r.has_more; NB.err = '';
+      NB.lastId = NB.items.length ? NB.items[NB.items.length - 1].id : null;
+      NB.unread = r.unread || 0; nbBellPaint(); nbPaint();
+      if (NB.unread > 0) Sync.rpc('notices_seen', { p_token: db.token }).then(function () { NB.unread = 0; nbBellPaint(); }).catch(function () {});
+    }).catch(function () { NB.items = []; NB.err = 'مفيش نت دلوقتي.'; nbPaint(); });
+  }
+  function nbMore() {
+    if (!NB.lastId) return;
+    var btn = document.getElementById('nb-more');
+    if (btn) { btn.disabled = true; btn.textContent = 'بيحمّل…'; }
+    Sync.rpc('notices_page', { p_token: db.token, p_before: NB.lastId, p_limit: 20 }).then(function (r) {
+      if (!r || r.status !== 'ok') { if (btn) { btn.disabled = false; btn.textContent = 'تحميل الأقدم'; } return; }
+      var add = r.items || [];
+      NB.items = NB.items.concat(add);
+      NB.more = !!r.has_more;
+      if (add.length) NB.lastId = add[add.length - 1].id;
+      nbPaint();
+    }).catch(function () { if (btn) { btn.disabled = false; btn.textContent = 'تحميل الأقدم'; } });
+  }
+  function nbBindItems() {
+    var more = document.getElementById('nb-more');
+    if (more) more.addEventListener('click', nbMore);
+    Array.prototype.forEach.call(document.querySelectorAll('.nb-item'), function (b) {
+      b.addEventListener('click', function () {
+        var u = b.getAttribute('data-nburl') || '';
+        if (u && u.charAt(0) === '#') { S.inbox = false; location.hash = u; render(); window.scrollTo(0, 0); }
+      });
+    });
+  }
+  function bindInbox() { nbBindItems(); }
 
   function topbarHTML() {
     if (!db.student) return '';
@@ -6153,7 +6234,7 @@ var MQ=(function(){
       '<div style="display:flex;gap:7px;align-items:center">' +
       (st > 0 ? '<span class="chip gold">' + I.flame + ' ' + ar(st) + ' يوم</span>' : '') +
       '<span class="chip">' + (db.student.name || '').split(' ')[0] + '</span>' +
-      '<button class="st-gear' + (S.set ? ' on' : '') + '" id="p90gear" data-stopen="1" aria-label="الإعدادات" aria-pressed="' + (S.set ? 'true' : 'false') + '">' + GEAR_ICON + '</button></div></div>';
+      '<button class="st-gear' + (NB.unread > 0 ? ' has' : '') + '" id="p90bell" data-notifopen="1" aria-label="الإشعارات" title="الإشعارات">' + BELL_ICON + '</button>' + '<button class="st-gear' + (S.set ? ' on' : '') + '" id="p90gear" data-stopen="1" aria-label="الإعدادات" aria-pressed="' + (S.set ? 'true' : 'false') + '">' + GEAR_ICON + '</button></div></div>';
   }
 
   var QICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 016.5 3H19v15H6.5A2.5 2.5 0 004 20.5z"/><path d="M4 20.5A2.5 2.5 0 016.5 18H19v3H6.5"/><path d="M9 7.5h6M9 11h6"/></svg>';
@@ -6316,8 +6397,10 @@ var MQ=(function(){
     if (S.slots === 'exams') { tabbar.style.display = 'none'; topbar.innerHTML = ''; view.innerHTML = examsView(); bindExams(); return; }
     if (S.slots) { tabbar.style.display = 'none'; topbar.innerHTML = ''; view.innerHTML = slotsView(S.slots); bindSlots(); return; }
     tabbar.style.display = ''; topbar.style.display = '';
+    if (S.inbox) { topbar.innerHTML = topbarHTML(); view.innerHTML = inboxView(); bindInbox(); nbBellPaint(); return; }
     topbar.innerHTML = topbarHTML();
     nav();
+    nbUnread();
     if (S.set) { view.innerHTML = settingsView(); stBind(); ntfSync(); return; }
     if (S.tab === 'today') view.innerHTML = dayView(S.dayView || activeDay(), !!S.dayView);
     else if (S.tab === 'motivation') { view.innerHTML = motivationView(); bindMotivation(); }
@@ -8025,6 +8108,8 @@ var MQ=(function(){
     if (pg) { e.preventDefault(); GUIDE.open(pg); return; }
     if (t.closest('[data-fdlogin]')) { e.preventDefault(); mode = 'old'; window.__p90gate = 1; render(); window.scrollTo(0, 0); return; }
     if (t.closest('[data-gateback]')) { e.preventDefault(); window.__p90gate = 0; render(); window.scrollTo(0, 0); return; }
+    if (t.closest('[data-notifopen]')) { e.preventDefault(); S.inbox = true; NB.items = null; NB.err = ''; render(); window.scrollTo(0, 0); nbLoad(); return; }
+    if (t.closest('[data-notifclose]')) { e.preventDefault(); S.inbox = false; render(); window.scrollTo(0, 0); return; }
     if (t.closest('[data-stopen]')) {
       e.preventDefault();
       if (S.set) { S.set = false; render(); window.scrollTo(0, 0); return; }
@@ -17418,6 +17503,20 @@ html.dark .mqVerse.mqRs,html.dark .mqVerse.mqRe{border-color:#E2BA6E}
 .qz-board .qz-none{padding:10px 2px 4px;font-size:12.5px;color:var(--muted);text-align:center}
 #qz-rk-slot .qz-board{margin-bottom:0}
 #qz-board-slot .qz-board{margin-top:10px}
+</style>
+<style id="p90-inbox">
+.st-gear{position:relative}
+.st-gear.has{color:var(--emerald)}
+.nb-dot{position:absolute;top:6px;inset-inline-end:7px;width:7px;height:7px;border-radius:50%;background:#E5484D;box-shadow:0 0 0 2px var(--paper)}
+.nb-list{padding:6px 18px 0}
+.nb-item{display:flex;gap:11px;width:100%;text-align:right;align-items:flex-start;padding:12px 2px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.nb-item:last-child{border-bottom:0}
+.nb-ic{flex:none;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:rgba(15,122,95,.12);color:#0B6B53}
+.nb-item .tx{flex:1;min-width:0;display:block}
+.nb-item .tx b{display:block;font-size:13.5px;font-weight:700;margin-bottom:2px}
+.nb-item .tx small{display:block;font-size:12.5px;line-height:1.7;color:var(--ink2);white-space:pre-wrap}
+.nb-item .tx em{display:block;font-style:normal;font-size:11px;color:var(--muted);margin-top:5px}
+html.dark .nb-ic{background:rgba(105,223,183,.14);color:#69DFB7}
 </style>
 </body>
 </html>
