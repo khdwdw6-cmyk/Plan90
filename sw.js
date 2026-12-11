@@ -2,13 +2,13 @@
    sw.js — خطة ٩٠ يوم · الأوفلاين
    نفس اسم الملف القديم (sw.js) عشان يستبدله عند التسجيل، ونفس الـscope: './'
    ----------------------------------------------------------------------------
-   بيخزّن: index.html (وفيه كل صور الفصول والخطوط والـCSS جوّاه كـdata URI)،
-   وadhan.m4a. مفيش أي تدخّل في طلبات Supabase (rest / auth / storage / realtime)
+   بيخزّن: index.html (وفيه كل صور الفصول والخطوط والـCSS جوّاه كـdata URI،
+   وكمان نص المصحف كامل وخط المصحف)، وadhan.m4a. مفيش أي تدخّل في طلبات Supabase (rest / auth / storage / realtime)
    ولا في أي طلب خارج الدومين: الطلبات دي بتروح للشبكة زي ما هي، ومبتتخزنش أبدًا.
    ========================================================================== */
 'use strict';
 
-var VERSION = 'plan90-v7-2026-12-12-range';
+var VERSION = 'plan90-v8-2026-12-12-quran-offline';
 var CORE = [
   './',
   './index.html',
@@ -21,8 +21,8 @@ var CORE = [
   './audio/challenge.m4a',
   './audio/reminder.m4a',
   './audio/achievement.m4a',
-  './quran/tanzil-uthmani.txt',
-  './quran/AmiriQuran.ttf',
+  /* نص المصحف وخط أميري بقوا جوّه index.html نفسه (data URI + بلوك #mqText)،
+     فمش محتاجين نحمّلهم هنا تاني — المصحف بيفتح أوفلاين من غير أي ملف إضافي. */
   './manifest.webmanifest',
   './apple-touch-icon.png',
   './icon-192.png',
