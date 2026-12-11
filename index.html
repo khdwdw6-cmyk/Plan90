@@ -9356,6 +9356,7 @@ var P90_MC = 0;
         '<div class="rowlink"><span class="ico">' + I.flame + '</span><span class="tx"><b>نقطك</b><small>شوف ترتيبك وانتظامك</small></span></div>' +
         '</div></div>';
     }
+    if (QZ.screen === 'lboard') return qzLegBoardHTML();
     if (QZ.screen === 'q') return qzQuestionHTML();
     if (QZ.screen === 'ready' || QZ.screen === 'res' || QZ.screen === 'lost') {
       return '<div class="sec" style="padding-top:10px"><div class="sec-head"><h2>أسئلة الأساطير</h2></div></div>' + qzScreenHTML();
@@ -9751,6 +9752,74 @@ var P90_MC = 0;
 
   function qzRpc(fn, args) { args = args || {}; args.p_token = db.token; return Sync.rpc(fn, args); }
 
+
+  /* ==================== الأساطير ==================== */
+  function qzLegHero() {
+    var d = QZ.day, pts = qzDayPoints(d), tot = 0, i;
+    var days = (QZ.st && QZ.st.days) || [];
+    for (i = 0; i < days.length; i++) tot += (days[i].points || 0);
+    var engr = '';
+    for (i = 0; i < 24; i++) {
+      var a = (2 * Math.PI / 24) * i;
+      engr += '<line x1="150" y1="75" x2="' + (150 + 190 * Math.sin(a)).toFixed(1) + '" y2="' + (75 - 190 * Math.cos(a)).toFixed(1) + '" stroke="#C9B472" stroke-width=".5"/>';
+    }
+    return '<div class="lgh2">' +
+      '<svg class="lgh-engr" viewBox="0 0 300 150" preserveAspectRatio="none">' + engr + '</svg>' +
+      '<div class="lgh-top"><span class="lgh-med">' + P90_MEDAL(5, 62) + '</span>' +
+        '<div class="lgh-tx"><b>أسئلة الأساطير</b><span>بنك الأسئلة الأصلي · ٩٠ يوم × ١٠ أسئلة</span></div></div>' +
+      '<div class="lgh-rule"></div>' +
+      '<div class="lgh-stats">' +
+        '<div class="st"><b>' + ar((QZ.st && QZ.st.today) || 0) + '</b><span>يوم النهاردة</span></div>' +
+        '<div class="st"><b>' + (pts ? ar(pts) : 'لسه') + '</b><span>نقطك النهاردة</span></div>' +
+        '<div class="st"><b>' + (tot ? ar(tot) : 'لسه') + '</b><span>مجموعك</span></div>' +
+      '</div></div>' +
+      '<button class="lgh-link" data-lgb="open"><span class="ico">' + I.trophy + '</span> متصدّرون الأساطير <span class="ch">‹</span></button>';
+  }
+  function qzLoadBoard(force) {
+    if (!db.token) return;
+    if (!force && QZ.board && QZ.boardScope === QZ.scope) return;
+    QZ.board = null; QZ.boardScope = QZ.scope;
+    qzRpc('quiz_legends_board', { p_scope: QZ.scope }).then(function (r) {
+      QZ.board = (r && r.status === 'ok') ? (r.rows || []) : [];
+      if (QZ.screen === 'lboard') fdPaint();
+    }).catch(function () { QZ.board = []; if (QZ.screen === 'lboard') fdPaint(); });
+  }
+  function qzLegBoardHTML() {
+    QZ.scope = QZ.scope || 'day';
+    var rows = QZ.board;
+    var h = '<div class="backrow"><button class="back" data-lgb="back">' + I.back + ' الأساطير</button></div>' +
+      '<div class="sec" style="padding-top:6px">' +
+      '<div class="lgb-h"><span class="m">' + P90_MEDAL(5, 34) + '</span><b>متصدّرون الأساطير</b></div>' +
+      '<p class="lgb-sub">ترتيب بنك الأسئلة الأصلي — منفصل عن متصدّرين «أسئلة اليوم»</p>' +
+      '<div class="seg"><button data-lgb="scope" data-sc="day" aria-selected="' + (QZ.scope === 'day') + '">النهاردة</button>' +
+      '<button data-lgb="scope" data-sc="plan" aria-selected="' + (QZ.scope === 'plan') + '">الخطة كاملة</button></div>';
+    if (rows === null) return h + '<div class="fd-sk"></div></div>';
+    if (!rows.length) return h + '<div class="fd-note" style="margin:0">لسه محدش سجّل نقاط في الأساطير' + (QZ.scope === 'plan' ? '' : ' النهاردة') + '.</div></div>';
+    h += '<div class="lbx">' + rows.map(function (r, i) {
+      var lv = Math.max(1, Math.min(5, r.level || 1));
+      var u = fdMediaURL(r.avatar);
+      var face = u ? '<img src="' + esc(u) + '" alt="" loading="lazy">'
+        : esc(String(r.name || '؟').trim().charAt(0) || '؟');
+      return '<div class="lbr2' + (r.me ? ' me' : '') + '">' +
+        '<span class="rk' + (i < 3 ? ' top' : '') + '">' + ar(i + 1) + '</span>' +
+        '<span class="av">' + face + '</span>' +
+        '<span class="nm"><b>' + esc(r.name) + (r.me ? ' (إنت)' : '') + '</b>' + P90_MEDAL(lv, 21) + '</span>' +
+        '<span class="pt">' + ar(r.points) + ' نقطة</span></div>';
+    }).join('') + '</div>';
+    h += '<p class="lgb-note">الميدالية جنب الاسم هي مستوى الطالب في كارت التقدّم. الترتيب من نقاط الأساطير بس.</p></div>';
+    return h;
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var b = t.closest('[data-lgb]');
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    var a = b.getAttribute('data-lgb');
+    if (a === 'open') { QZ.screen = 'lboard'; QZ.scope = 'day'; QZ.board = null; fdPaint(); qzLoadBoard(true); window.scrollTo(0, 0); return; }
+    if (a === 'back') { QZ.screen = null; fdPaint(); window.scrollTo(0, 0); return; }
+    if (a === 'scope') { QZ.scope = b.getAttribute('data-sc'); QZ.board = null; fdPaint(); qzLoadBoard(true); return; }
+  }, true);
   function qzLoadTop(force) {
     if (!fdReady() || (QZ.top && !force && Date.now() - (QZ.topAt || 0) < 60000)) return;
     qzRpc('quiz_top3').then(function (r) {
@@ -9825,7 +9894,7 @@ var P90_MC = 0;
     if (!QZ.st) return '<div class="fd-sk"></div><div class="fd-sk"></div>';
     if (QZ.st.today < 1) return '<div class="fd-note">الأسئلة اليومية بتبدأ مع أول يوم في الخطة (١٠ ديسمبر). ٩٠ يوم × ١٠ أسئلة × ١٠ نقط 🌙</div>';
     if (QZ.st.today > 90) return '<div class="fd-note">الخطة خلصت. تقدر تشوف نقطك من «نقطي».</div>';
-    var d = QZ.day, h = '';
+    var d = QZ.day, h = qzLegHero();
     var days = QZ.st.days.filter(function (x) { return x.playable; });
     if (days.length > 1) {
       h += '<div class="qz-days">' + days.slice().reverse().map(function (x) {
@@ -18155,5 +18224,50 @@ html.dark .nb-ic{background:rgba(105,223,183,.14);color:#69DFB7}
 .nt-foot .sp{flex:1}
 .nt-foot button{border:0;background:transparent;font:inherit;font-size:11.5px;color:#0F7A5F;cursor:pointer;padding:4px 2px}
 .nt-empty{padding:16px 12px;font-size:12px;color:var(--muted);text-align:center}
+</style><style id="p90-legends">
+/* ===== هيدر الأساطير ===== */
+.lgh2{position:relative;overflow:visible;border-radius:20px;padding:15px 14px 13px;margin:0 0 12px;
+  background:linear-gradient(160deg,#0C4137 0%,#072A24 62%,#04231D 100%);border:1px solid rgba(201,180,114,.45);
+  box-shadow:0 2px 8px rgba(4,35,29,.18)!important}
+.lgh-engr{position:absolute;inset:0;width:100%;height:100%;opacity:.15;pointer-events:none;border-radius:20px}
+.lgh-top{display:flex;align-items:center;gap:11px;position:relative}
+.lgh-med{flex:none;line-height:0}
+.lgh-med svg{display:block}
+.lgh-tx{flex:1;min-width:0}
+.lgh-tx b{display:block;font-size:17px;font-weight:700;color:#F3EFDD;letter-spacing:-.01em}
+.lgh-tx span{display:block;font-size:11px;color:rgba(243,239,221,.62);margin-top:4px}
+.lgh-rule{position:relative;height:1px;margin:13px 0 11px;background:linear-gradient(90deg,rgba(201,180,114,0),rgba(201,180,114,.55),rgba(201,180,114,0))}
+.lgh-stats{display:flex;gap:8px;position:relative}
+.lgh-stats .st{flex:1;text-align:center;border-radius:12px;padding:8px 4px;background:rgba(255,255,255,.05);border:1px solid rgba(201,180,114,.18)}
+.lgh-stats .st b{display:block;font-size:15px;font-weight:700;color:#F3EFDD;font-variant-numeric:tabular-nums}
+.lgh-stats .st span{display:block;font-size:9.5px;color:rgba(243,239,221,.6);margin-top:2px}
+.lgh-link{display:flex;align-items:center;gap:8px;width:100%;margin:0 0 12px;padding:12px 14px;border-radius:16px;
+  background:var(--card);border:1px solid var(--line);color:var(--ink);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.lgh-link .ico{display:inline-flex;color:#B57E22}
+.lgh-link .ico svg{width:15px;height:15px}
+.lgh-link .ch{margin-inline-start:auto;color:var(--muted);font-size:16px;line-height:1}
+/* ===== متصدّرون الأساطير ===== */
+.lgb-h{display:flex;align-items:center;gap:9px;margin:2px 0 3px}
+.lgb-h b{font-size:18px;font-weight:700;color:var(--ink)}
+.lgb-h .m{line-height:0}
+.lgb-sub{font-size:11px;color:var(--muted);margin:0 0 12px}
+.seg{display:flex;gap:5px;background:rgba(12,65,55,.06);border-radius:13px;padding:4px;margin-bottom:12px}
+.seg button{flex:1;border:0;background:transparent;font:inherit;font-size:12px;color:var(--muted);padding:8px 4px;border-radius:10px;cursor:pointer}
+.seg button[aria-selected=true]{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(12,65,55,.12)}
+.lbx{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:4px 12px}
+.lbr2{display:flex;align-items:center;gap:9px;padding:10px 2px;border-bottom:1px solid var(--line)}
+.lbr2:last-child{border-bottom:0}
+.lbr2 .rk{width:20px;font-size:12px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+.lbr2 .rk.top{color:#B57E22}
+.lbr2 .av{width:32px;height:32px;border-radius:50%;overflow:hidden;flex:none;border:2px solid #fff;box-shadow:0 0 0 2px rgba(12,65,55,.12);background:#EAF3F0;display:grid;place-items:center;font-size:13px;font-weight:600;color:#0C4137}
+.lbr2 .av img{width:100%;height:100%;object-fit:cover;display:block}
+.lbr2 .nm{flex:1;min-width:0;display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;color:var(--ink)}
+.lbr2 .nm b{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.lbr2 .nm svg{flex:none;display:block}
+.lbr2.me{background:rgba(15,122,95,.06);border-radius:10px;padding-inline:6px}
+.lbr2 .md{width:21px;height:21px;line-height:0;flex:none}
+.lbr2 .md svg{display:block}
+.lbr2 .pt{font-size:12px;font-weight:600;color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lgb-note{font-size:10.5px;color:var(--muted);margin:10px 2px 0;line-height:1.75}
 </style></body>
 </html>
