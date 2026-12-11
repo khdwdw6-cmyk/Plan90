@@ -8,10 +8,12 @@
    ========================================================================== */
 'use strict';
 
-var VERSION = 'plan90-v6-2026-12-12d';
+var VERSION = 'plan90-v6-2026-12-12e';
 var CORE = [
   './',
   './index.html',
+  './plan90-workout.css',
+  './plan90-workout.js',
   './privacy.html',
   './adhan.m4a',
   './audio/signature.m4a',
