@@ -7566,11 +7566,12 @@ var MQ=(function(){
     var el = document.getElementById('ntfHint');
     if (el) el.innerHTML = 'الإشعارات مقفولة من إعدادات الجهاز. افتح <b>إعدادات التطبيق ← الإشعارات</b> واسمح بيها، وبعدها ارجع هنا.';
   }
-  function ntfShow(title, body) {
+  function p90HashUrl(h) { return location.origin + location.pathname + (h || ''); }
+  function ntfShow(title, body, url) {
     var AN = window.Android;
     if (AN && typeof AN.notify === 'function') { try { AN.notify(title, body); return true; } catch (e) {} }
     if (!('Notification' in window) || Notification.permission !== 'granted') return false;
-    var opts = { body: body, dir: 'rtl', lang: 'ar', tag: 'plan90-remind' };
+    var opts = { body: body, dir: 'rtl', lang: 'ar', tag: 'plan90-remind', data: { url: url || p90HashUrl('') } };
     try {
       if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
         navigator.serviceWorker.getRegistration().then(function (reg) {
@@ -7599,7 +7600,7 @@ var MQ=(function(){
       if (RM.fired[fk]) continue;
       if (now >= b.s && now <= b.s + 45) {
         RM.fired[fk] = 1; dirty = true;
-        ntfShow(b.label, 'وقت ' + b.label + ' — افتح تبويب الأذكار في الخطة.');
+        ntfShow(b.label, 'وقت ' + b.label + ' — افتح تبويب الأذكار في الخطة.', p90HashUrl('#adhkar'));
       }
     }
     for (j = 0; j < ZK_REM.length; j++) {
@@ -7611,7 +7612,7 @@ var MQ=(function(){
         RM.fired[fkk] = 1; dirty = true;
         ntfShow(zf[1], 'وقت ' + zf[1] + (zf[0] === 'qz'
           ? ' — افتح تاب المجتمع ← أسئلة اليوم في الخطة.'
-          : ' — افتح تاب الأحاديث في الخطة.'));
+          : ' — افتح تاب الأحاديث في الخطة.'), p90HashUrl(zf[0] === 'qz' ? '#quiz' : '#hadith'));
       }
     }
     var qk = s + '|q';
@@ -7620,7 +7621,7 @@ var MQ=(function(){
       if (tm != null && now >= tm && now <= tm + 45) {
         var q = qOf(todayQ());
         RM.fired[qk] = 1; dirty = true;
-        ntfShow('سؤال النهاردة · اليوم ' + ar(dayNum(todayQ())), q ? q.q : 'افتح الخطة');
+        ntfShow('سؤال النهاردة · اليوم ' + ar(dayNum(todayQ())), q ? q.q : 'افتح الخطة', p90HashUrl('#motivation'));
       }
     }
     if (dirty) rsave();
