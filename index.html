@@ -6134,6 +6134,7 @@ var MQ=(function(){
     book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 016.5 3H19v16H6.5A2.5 2.5 0 004 21.5z"/><path d="M4 19V5.5"/></svg>',
     dumbbell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 9v6M7 7v10M17 7v10M20 9v6M7 12h10"/></svg>',
     spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>',
+    share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>',
     sira: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.6C10.4 5.1 8.3 4.4 4.5 4.5v12.9c3.8-.1 5.9.6 7.5 2.1 1.6-1.5 3.7-2.2 7.5-2.1V4.5c-3.8-.1-5.9.6-7.5 2.1z"/><path d="M12 6.6v12.9"/></svg>'
   };
   var MARK = '<svg class="brand-mark" viewBox="0 0 40 40" fill="none"><circle cx="20" cy="20" r="18.5" stroke="#0F7A5F" stroke-opacity=".38"/><path d="M20 8.5l2.6 6.9 6.9 2.6-6.9 2.6L20 27.5l-2.6-6.9-6.9-2.6 6.9-2.6z" fill="#0F7A5F" fill-opacity=".85"/></svg>';
@@ -7329,6 +7330,83 @@ var P90_MC = 0;
     return h + '<div class="qzp-stage">' + out + '</div></div>';
   }
 
+  /* ===== دعوة صاحبك (كود الإحالة) ===== */
+  var INV = { code: null, count: 0, asked: false };
+  function invRefGet() { try { return localStorage.getItem('plan90.ref') || ''; } catch (e) { return ''; } }
+  function invRefSet(v) { try { localStorage.setItem('plan90.ref', v); } catch (e) {} }
+  function invRefClear() { try { localStorage.removeItem('plan90.ref'); } catch (e) {} }
+  function invCapture() {
+    try {
+      var m = /[?&]ref=([A-Za-z0-9]{4,12})/.exec(location.search || '');
+      if (m) invRefSet(m[1].toLowerCase());
+    } catch (e) {}
+  }
+  function invClaim() {
+    var ref = invRefGet();
+    if (!ref || !Sync.on() || !db.token) return;
+    Sync.rpc('ref_claim', { p_token: db.token, p_ref: ref }).then(function (r) {
+      if (r && (r.status === 'ok' || r.status === 'self' || r.status === 'unknown_ref')) invRefClear();
+    }).catch(function () {});
+  }
+  function invLoad() {
+    if (!Sync.on() || !db.token) return;
+    invClaim();
+    if (INV.asked) return;
+    INV.asked = true;
+    Sync.rpc('student_ref_code', { p_token: db.token }).then(function (r) {
+      if (r && r.status === 'ok' && r.code) INV.code = r.code;
+    }).catch(function () {});
+    Sync.rpc('ref_count', { p_token: db.token }).then(function (r) {
+      if (!r || r.status !== 'ok') return;
+      INV.count = r.count || 0;
+      var e = document.getElementById('invCount');
+      if (e && INV.count > 0) { e.textContent = ar(INV.count) + ' سجلوا من لينكك'; e.hidden = false; }
+    }).catch(function () {});
+  }
+  function invLink() { return 'https://khdwdw6-cmyk.github.io/Plan90/?ref=' + encodeURIComponent(INV.code || ''); }
+  function invMsg() {
+    return 'أنا ماشي في «خطة ٩٠ يوم» — ورد قرآن وحديث وأذكار كل يوم. لو حابب تبدأ: ' + invLink();
+  }
+  function invCopy(txt) {
+    try {
+      var t = document.createElement('textarea');
+      t.value = txt; t.setAttribute('readonly', '');
+      t.style.cssText = 'position:fixed;top:-1000px;left:0;opacity:0';
+      document.body.appendChild(t); t.select(); t.setSelectionRange(0, txt.length);
+      document.execCommand('copy'); document.body.removeChild(t);
+    } catch (e) {}
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { var pr = navigator.clipboard.writeText(txt); if (pr && pr.catch) pr.catch(function () {}); } } catch (e) {}
+  }
+  function invShare() {
+    var txt = invMsg();
+    if (!INV.code) { Sync.rpc('student_ref_code', { p_token: db.token }).then(function (r) { if (r && r.status === 'ok') { INV.code = r.code; invShare(); } }).catch(function () {}); return; }
+    if (navigator.share) {
+      try { navigator.share({ text: txt }).catch(function () {}); return; } catch (e) {}
+    }
+    invCopy(txt);
+    try { window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank'); } catch (e) {}
+  }
+  function inviteCard() {
+    if (!db.token) return '';
+    invLoad();
+    return '<div class="sec" style="padding-top:0"><div class="inv">' +
+      '<span class="inv-ic">' + I.share + '</span>' +
+      '<span class="inv-tx"><b>ادعُ صاحبك</b><small>ابعتلهم لينك التطبيق من موبايلك</small>' +
+      '<small id="invCount" hidden style="color:var(--emerald);font-weight:700"></small></span>' +
+      '<button class="inv-btn" type="button" data-invite="1">شارك</button>' +
+      '</div></div>';
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-invite]') : null;
+    if (!t) return;
+    e.preventDefault();
+    invShare();
+  }, true);
+  invCapture();
+  /* محاولة إسناد الكود من غير ما يحتاج يفتح «تقدّمي» — بعد ما التطبيق يستقر شوية */
+  setTimeout(function () { try { invClaim(); } catch (e) {} }, 1200);
+  setTimeout(function () { try { invClaim(); } catch (e) {} }, 4000);
+
   function meView() {
     pgLoad();
     var t = activeDay(), done = totalComplete(), st = streak(), pg = 0, k;
@@ -7340,7 +7418,7 @@ var P90_MC = 0;
       '<div class="stat"><div class="k">' + ar(pg) + '</div><div class="l">صفحة قرآن</div></div>' +
       '<div class="stat"><div class="k" dir="ltr" style="text-align:right">' + ar(doneCount(t)) + '/' + ar(actsOf(t).length) + '</div><div class="l">مهام النهاردة</div></div>' +
       '</div>' +
-      pgCardHTML() + weeklyCard() + khatmaCard() + soundCard() +
+      inviteCard() + pgCardHTML() + weeklyCard() + khatmaCard() + soundCard() +
       '<div class="sec"><div class="sec-head"><h2>مواعيدك</h2></div><div class="list">' +
       '<button class="rowlink" data-slots="1"><span class="ico">' + I.cal + '</span><span class="tx"><b>المواعيد الثابتة</b><small>' + slotsCount(db.slots) + '</small></span><span class="go">' + I.back + '</span></button>' +
       '<button class="rowlink" data-exams="1"><span class="ico">' + I.cal + '</span><span class="tx"><b>مواعيد امتحاناتك</b><small>' + examsStatus() + '</small></span><span class="go">' + I.back + '</span></button>' +
@@ -11328,6 +11406,22 @@ html.dark .wa-hint{color:#93AFA8}
 .p90-upd-x{flex:0 0 auto;background:none;border:0;padding:2px 4px;font-family:inherit;font-size:14px;line-height:1;
   color:inherit;opacity:.7;cursor:pointer}
 html.dark .p90-upd{background:rgba(46,211,166,.14);border-color:rgba(46,211,166,.42);color:#7FE7C8}
+</style>
+<style id="p90-inv-css">
+.inv{display:flex;align-items:center;gap:11px;padding:12px 13px;border-radius:16px;
+  background:#fff;border:1px solid rgba(12,65,55,.12)}
+.inv-ic{flex:0 0 36px;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;
+  background:rgba(6,214,160,.16);color:#0C4137}
+.inv-ic svg{width:18px;height:18px}
+.inv-tx{flex:1;min-width:0}
+.inv-tx b{display:block;font-size:14px;font-weight:700;color:var(--ink)}
+.inv-tx small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.inv-btn{flex:0 0 auto;padding:9px 17px;border-radius:12px;border:0;cursor:pointer;
+  font-family:inherit;font-size:12.5px;font-weight:700;background:#0C4137!important;color:#EAF6F2!important}
+html.dark .inv{background:#101F1B;border-color:rgba(6,214,160,.30)}
+html.dark .inv-tx b{color:#EAF6F2}
+html.dark .inv-ic{background:rgba(6,214,160,.18);color:#06D6A0}
+html.dark .inv-btn{background:#06D6A0!important;color:#04231C!important}
 </style>
 <script id="p90-upd-js">
 (function(){
