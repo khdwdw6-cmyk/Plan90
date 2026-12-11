@@ -11266,12 +11266,12 @@ html.dark .p90-upd{background:rgba(46,211,166,.14);border-color:rgba(46,211,166,
       return isNaN(n)?null:n;
     }catch(e){ return null; }
   }
-  function say(msg){
+  function say(msg,ms){
     var el=document.getElementById('toast'); if(!el) return;
     el.textContent=msg; el.hidden=false;
     requestAnimationFrame(function(){ el.classList.add('on'); });
     clearTimeout(say._t);
-    say._t=setTimeout(function(){ el.classList.remove('on'); setTimeout(function(){ el.hidden=true; },220); },3400);
+    say._t=setTimeout(function(){ el.classList.remove('on'); setTimeout(function(){ el.hidden=true; },220); }, ms||3400);
   }
   function copy(txt){
     try{
@@ -11299,7 +11299,7 @@ html.dark .p90-upd{background:rgba(46,211,166,.14);border-color:rgba(46,211,166,
     b.addEventListener('click',function(e){
       e.preventDefault(); e.stopPropagation();
       copy(srv.url);
-      say('اتنسخ لينك التحديث ✓ افتحه في المتصفح ونزّل النسخة الجديدة');
+      say('اتنسخ لينك التحديث ✓ افتحه في المتصفح ونزّل النسخة الجديدة. وبعد التثبيت افتح التطبيق مرة وسيبه دقيقة عشان إشعاراتك تتربط.', 7000);
     });
     x.addEventListener('click',function(e){
       e.preventDefault(); e.stopPropagation();
