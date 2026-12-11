@@ -1115,6 +1115,9 @@ html.dark .mqPage{border-color:rgba(105,223,183,.23)}
 
   /* ---------- مواقيت النهاردة (من نفس بيانات التطبيق) ---------- */
   function timesFor(dISO) {
+    if (typeof window.P90PrayerTimes === 'function') {
+      try { var t0 = window.P90PrayerTimes(dISO); if (t0) return t0; } catch (e) {}
+    }
     var D = window.DATA;
     if (!D || !D.prayer || !D.prayer.length || !D.start) return null;
     var base = new Date(D.start + 'T12:00:00'), cur = new Date(dISO + 'T12:00:00');
@@ -4287,6 +4290,75 @@ window.DATA={"start":"2026-12-10","prayer":[[314,713,880,1018,1102],[315,714,880
 
 // محرّك اليوم: يبني بلوكات اليوم من نوعه ومواقيت الصلاة
 // كل الأوقات بالدقايق من منتصف الليل
+/* ==================== مواقيت الصلاة — حساب فعلي حسب الموقع ====================
+   طريقة الهيئة المصرية العامة للمساحة: الفجر ١٩.٥°، العشاء ١٧.٥°، العصر (الشافعي).
+   الافتراضي الإسكندرية (31.2001، 29.9187) بتوقيت مصر (UTC+2). */
+var PrayerCalc = (function () {
+  var D2R = Math.PI / 180;
+  var CITIES = [
+    { n: 'الإسكندرية', lat: 31.2001, lon: 29.9187 },
+    { n: 'القاهرة', lat: 30.0444, lon: 31.2357 },
+    { n: 'الجيزة', lat: 30.0131, lon: 31.2089 },
+    { n: 'طنطا', lat: 30.7885, lon: 31.0019 },
+    { n: 'المنصورة', lat: 31.0409, lon: 31.3785 },
+    { n: 'بورسعيد', lat: 31.2653, lon: 32.3019 },
+    { n: 'الإسماعيلية', lat: 30.6043, lon: 32.2715 },
+    { n: 'أسيوط', lat: 27.1809, lon: 31.1837 },
+    { n: 'الأقصر', lat: 25.6872, lon: 32.6396 },
+    { n: 'أسوان', lat: 24.0889, lon: 32.8998 },
+    { n: 'مرسى مطروح', lat: 31.3543, lon: 27.2373 }
+  ];
+  function jd(y, m, d) {
+    if (m <= 2) { y -= 1; m += 12; }
+    var A = Math.floor(y / 100), B = 2 - A + Math.floor(A / 4);
+    return Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + d + B - 1524.5;
+  }
+  function sunPos(j) {
+    var D = j - 2451545.0;
+    var g = (357.529 + 0.98560028 * D) % 360;
+    var q = (280.459 + 0.98564736 * D) % 360;
+    var L = (q + 1.915 * Math.sin(g * D2R) + 0.020 * Math.sin(2 * g * D2R)) % 360;
+    var e = 23.439 - 0.00000036 * D;
+    var RA = Math.atan2(Math.cos(e * D2R) * Math.sin(L * D2R), Math.cos(L * D2R)) / D2R / 15;
+    RA = ((RA % 24) + 24) % 24;
+    var eqt = q / 15 - RA;
+    if (eqt > 12) eqt -= 24;
+    if (eqt < -12) eqt += 24;
+    var decl = Math.asin(Math.sin(e * D2R) * Math.sin(L * D2R)) / D2R;
+    return { decl: decl, eqt: eqt };
+  }
+  function times(dateISO, lat, lon, tz) {
+    var p = String(dateISO || '').split('-');
+    var y = +p[0], m = +p[1], d = +p[2];
+    if (!y || !m || !d) return null;
+    if (typeof lat !== 'number' || typeof lon !== 'number' || !isFinite(lat) || !isFinite(lon)) return null;
+    if (typeof tz !== 'number' || !isFinite(tz)) tz = 2;
+    var sp = sunPos(jd(y, m, d) + 0.5), decl = sp.decl, eqt = sp.eqt;
+    function T(a) {
+      var c = (-Math.sin(a * D2R) - Math.sin(decl * D2R) * Math.sin(lat * D2R)) / (Math.cos(decl * D2R) * Math.cos(lat * D2R));
+      if (!isFinite(c)) return null;
+      c = Math.max(-1, Math.min(1, c));
+      return Math.acos(c) / D2R / 15;
+    }
+    var noon = 12 + tz - lon / 15 - eqt;
+    var fajrA = T(19.5), riseA = T(0.833), ishaA = T(17.5);
+    if (fajrA == null || riseA == null || ishaA == null) return null;
+    var asrA = Math.atan(1 / (1 + Math.tan(Math.abs(lat - decl) * D2R)));
+    var c2 = (Math.sin(asrA) - Math.sin(decl * D2R) * Math.sin(lat * D2R)) / (Math.cos(decl * D2R) * Math.cos(lat * D2R));
+    var asrA2 = Math.acos(Math.max(-1, Math.min(1, c2))) / D2R / 15;
+    var mn = function (h) { return Math.round(h * 60); };
+    return {
+      fajr: mn(noon - fajrA),
+      sunrise: mn(noon - riseA),
+      dhuhr: mn(noon),
+      asr: mn(noon + asrA2),
+      maghrib: mn(noon + riseA),
+      isha: mn(noon + ishaA)
+    };
+  }
+  return { times: times, CITIES: CITIES };
+})();
+
 (function (root) {
   var T = function (h, m) { return h * 60 + m; };
   var DAY = 1440;
@@ -4347,143 +4419,205 @@ window.DATA={"start":"2026-12-10","prayer":[[314,713,880,1018,1102],[315,714,880
     return out;
   }
 
+  /* ==================== بناء يوم كامل على مواقيت الصلاة الفعلية ====================
+     كل يوم بيتبني من مواقيت الصلاة بتاعته (فجر/شروق/ظهر/عصر/مغرب/عشاء) مش من
+     ساعات ثابتة: الصلوات بتتحط في وقتها، وأي نشاط بين صلاتين بيتقصّر لحد الصلاة
+     اللي بعده، فمفيش بلوك دراسة بيعدّي على وقت صلاة.
+     الجمعة: الظهر بلوك ساعة (خطبة وصلاة).
+     رمضان: السحور قبل الفجر، الفطار مع المغرب، والتراويح بلوك لوحده بعد العشاء. */
   function build(dateISO, p, meta) {
     var dow = new Date(dateISO + 'T12:00:00').getDay(); // 0=Sun .. 5=Fri 6=Sat
-    var phase = meta.phase, type = meta.type, blocks = [], t, i;
+    var phase = meta.phase, type = meta.type;
+    var F = p.fajr, SR = p.sunrise || (p.dhuhr - 82), DH = p.dhuhr, AS = p.asr, MG = p.maghrib, IS = p.isha;
+    var fasting = !!meta.fasting;
+    var mgLabel = fasting ? 'المغرب (الإفطار)' : 'المغرب';
+    var L = [], tRef = 0, t = 0;
 
-    // يوم امتحان: قالب واحد في أي مرحلة، لأن المستخدم هو اللي بيحدد مواعيده
+    function push(k, label, st, dur, act, note) {
+      var b = B(k, label, st, dur, act === false ? false : true, note || null);
+      if (b.e != null && b.e > tRef) tRef = b.e;
+      L.push(b);
+      return b;
+    }
+    function pray(k, label, at, dur, note) {
+      var st = Math.max(at, tRef);
+      return push(k, label, st, dur, false, note);
+    }
+    /* بيملأ من from لـ end بقائمة أنشطة، وبيقصّر آخر نشاط لو المساحة أقل،
+       ولو فضل وقت بيحط «براح» — عمره ما بيعدّي end (وقت الصلاة اللي بعده) */
+    function fill(from, to, items) {
+      var x = from;
+      for (var i = 0; i < items.length && x < to; i++) {
+        var it = items[i], room = to - x;
+        if (room < 10) break;
+        var dur = Math.min(it.d, room);
+        if (dur < 10) break;
+        push(it.k, it.l, x, dur, it.a, dur < it.d ? (it.n || null) : null);
+        x += dur;
+      }
+      if (to - x >= 10) push('break', 'براح', x, to - x, false);
+      else if (to - x > 0) { var last = L[L.length - 1]; if (last && last.e != null) last.e = to; }
+      return to;
+    }
+    /* المدرسة ٧:٠٠ → ١٢:٠٠، وبتتقسم حوالين الظهر لو الظهر واقع في نصها */
+    function schoolPart(from) {
+      var start = Math.max(from, T(7, 0)), noon = T(12, 0);
+      if (start - from >= 5) push('break', 'براح', from, start - from, false);
+      if (DH <= noon) {
+        var endS = Math.max(start, DH);
+        if (endS > start) push('school', 'المدرسة', start, endS - start);
+        pray('dhuhr', 'الظهر (في المدرسة)', DH, 10);
+        var back = noon - (DH + 10);
+        if (back > 0) push('school', 'المدرسة (بعد الظهر)', DH + 10, back);
+        return noon;
+      }
+      if (noon > start) push('school', 'المدرسة', start, noon - start);
+      fill(noon, DH, []);
+      pray('dhuhr', 'الظهر', DH, 10);
+      return DH + 10;
+    }
+
+    /* ---------- يوم امتحان ---------- */
     if (type === 'exam') {
-      t = T(6, 0);
-      blocks.push(B('wake', 'الصحيان', t, null));
-      blocks.push(B('adhkar_pm', 'أذكار الصباح', t, 15)); t += 15;
-      blocks.push(B('quran10', 'قرآن ١٠ صفحات', t, 25)); t += 25;
-      blocks.push(B('revision', 'مراجعة للامتحان', t, T(9, 0) - t)); t = T(9, 0);
-      blocks.push(B('exam', 'الامتحان', t, 240)); t += 240;
-      blocks.push(B('lunch', 'غدا وراحة', t, 60)); t += 60;
-      blocks.push(B('exercise', 'تمرين', t, p.asr - t)); t = p.asr;
-      blocks.push(B('asr', 'العصر', t, 10, false)); t += 10;
-      blocks.push(B('adhkar_ev', 'أذكار المساء', t, 10)); t += 10;
-      blocks.push(B('rest1', 'راحة', t, T(16, 0) - t)); t = T(16, 0);
-      blocks.push(B('study1', 'مذاكرة', t, p.maghrib - t)); t = p.maghrib;
-      blocks.push(B('maghrib', meta.fasting ? 'المغرب (الإفطار)' : 'المغرب', t, 10, false)); t += 10;
-      blocks.push(B('study2', 'مذاكرة', t, p.isha - t)); t = p.isha;
-      blocks.push(B('isha', 'العشاء', t, 10, false)); t += 10;
-      blocks.push(B('study3', 'مذاكرة', t, T(21, 0) - t)); t = T(21, 0);
-      blocks.push(B('rest2', 'راحة', t, T(22, 50) - t));
-      blocks.push(B('adhkar_sleep', 'أذكار النوم', T(22, 50), 10));
-      blocks.push(B('sleep', 'النوم', T(23, 0), null, false));
-      return finish(blocks);
+      push('wake', 'الصحيان', F - 25, null, false);
+      push('wudu', 'وضوء وقيام', F - 25, 25);
+      pray('fajr', 'الفجر', F, 10);
+      push('adhkar_pm', 'أذكار الصباح', F + 10, 15);
+      t = fill(F + 25, SR, [{ k: 'quran10', l: 'قرآن ١٠ صفحات', d: 25 }]);
+      push('sunrise', 'الشروق', SR, 10, false);
+      t = fill(SR + 10, T(9, 0), [{ k: 'revision', l: 'مراجعة للامتحان', d: Math.max(30, T(9, 0) - (SR + 10)) }]);
+      push('exam', 'الامتحان', T(9, 0), 240);
+      t = T(13, 0);
+      if (DH < t) pray('dhuhr', 'الظهر (بعد الامتحان)', t, 10, 'الظهر جه في وقت الامتحان');
+      else { fill(t, DH, []); pray('dhuhr', 'الظهر', DH, 10); }
+      t = Math.max(tRef, t);
+      fill(t, AS, [{ k: 'lunch', l: 'غدا وراحة', d: 60, a: false }, { k: 'rest1', l: 'راحة', d: 30, a: false }]);
+      pray('asr', 'العصر', AS, 10);
+      push('adhkar_ev', 'أذكار المساء', AS + 10, 10);
+      t = fill(AS + 20, MG, [{ k: 'study1', l: 'مذاكرة', d: MG - (AS + 20) }]);
+      pray('maghrib', mgLabel, MG, 10);
+      t = fill(MG + 10, IS, [{ k: 'study2', l: 'مذاكرة', d: IS - (MG + 10) }]);
+      pray('isha', 'العشاء', IS, 10);
+      t = fill(IS + 10, T(21, 0), [{ k: 'study3', l: 'مذاكرة', d: T(21, 0) - (IS + 10) }]);
+      fill(t, T(22, 50), [{ k: 'rest2', l: 'راحة', d: T(22, 50) - t, a: false }]);
+      push('adhkar_sleep', 'أذكار النوم', T(22, 50), 10);
+      push('sleep', 'النوم', T(23, 0), null, false);
+      return finish(L);
     }
 
-    if (phase === 'rajab') {
+    /* ---------- رمضان ---------- */
+    if (phase === 'ramadan') {
+      push('wake', 'الصحيان', F - 60, null, false);
+      push('suhoor', 'السحور', F - 60, 45, false);
+      push('wudu', 'وضوء ودعاء', F - 15, 15);
+      pray('fajr', 'الفجر', F, 10);
+      push('adhkar_pm', 'أذكار الصباح', F + 10, 15);
+      t = fill(F + 25, SR, [{ k: 'quran10', l: 'قرآن ١٠ صفحات', d: 25 }]);
+      push('sunrise', 'الشروق', SR, 10, false);
+      t = SR + 10;
       if (type === 'school') {
-        t = T(6, 0);
-        blocks.push(B('wake', 'الصحيان', t, null));
-        blocks.push(B('adhkar_pm', 'أذكار الصباح', t, 15)); t += 15;
-        blocks.push(B('quran20', 'قرآن ٢٠ صفحة', t, 45)); t += 45;
-        blocks.push(B('school', 'المدرسة', T(7, 0), 300)); t = T(12, 0);
-        blocks.push(B('exercise', 'تمرين', t, 60)); t += 60;
-        blocks.push(B('breakfast', 'فطار', t, 30)); t += 30;
-        blocks.push(B('homework', 'واجب', t, 60)); t += 60;
-        blocks.push(B('break_asr', 'براح لحد العصر', t, p.asr - t)); t = p.asr;
-        blocks = blocks.concat(evening(p, type === 'school' ? T(23, 0) : T(24, 0), { studyBeforeMaghrib: 1, restToIsha: 1, studyTo9: 1, asrPause: 0 }));
+        t = schoolPart(t);
       } else if (type === 'friday') {
-        t = T(10, 0);
-        blocks.push(B('wake', 'الصحيان', t, null));
-        blocks.push(B('adhkar_pm', 'أذكار الصباح', t, 15)); t += 15;
-        blocks.push(B('lesson', 'درس الشيخ أمجد سمير', t, 60)); t += 60;
-        blocks.push(B('break', 'براح', t, 30)); t += 30;
-        blocks.push(B('quran20', 'قرآن ٢٠ صفحة', t, 45)); t += 45;
-        blocks.push(B('exercise', 'تمرين', t, 60)); t += 60;
-        blocks.push(B('breakfast', 'فطار', t, 30)); t += 30;
-        var hw = Math.min(60, p.asr - t);
-        blocks.push(B('homework', 'واجب', t, hw, true, hw < 60 ? 'الواجب بيخلص مع العصر' : null)); t += hw;
-        if (p.asr > t) { blocks.push(B('break_asr', 'براح لحد العصر', t, p.asr - t)); t = p.asr; }
-        blocks = blocks.concat(evening(p, type === 'school' ? T(23, 0) : T(24, 0), { studyBeforeMaghrib: 1, restToIsha: 1, studyTo9: 1, asrPause: 0 }));
-      } else { // saturday
-        t = T(10, 0);
-        blocks.push(B('wake', 'الصحيان', t, null));
-        blocks.push(B('adhkar_pm', 'أذكار الصباح', t, 15)); t += 15;
-        blocks.push(B('quran20', 'قرآن ٢٠ صفحة', t, 45)); t += 45;
-        blocks.push(B('break', 'براح', t, 30)); t += 30;
-        blocks.push(B('exercise', 'تمرين', t, 60)); t += 60;
-        blocks.push(B('breakfast', 'فطار', t, 30)); t += 30;
-        blocks.push(B('homework', 'واجب', t, 60)); t += 60;
-        blocks.push(B('break_asr', 'براح لحد العصر', t, p.asr - t)); t = p.asr;
-        blocks = blocks.concat(evening(p, type === 'school' ? T(23, 0) : T(24, 0), { studyBeforeMaghrib: 1, restToIsha: 1, studyTo9: 1, asrPause: 0 }));
-      }
-    } else if (phase === 'shaban') {
-      { // free
-        t = T(10, 0);
-        blocks.push(B('wake', 'الصحيان', t, null));
-        blocks.push(B('adhkar_pm', 'أذكار الصباح', t, 15)); t += 15;
-        blocks.push(B('quran30', 'قرآن ٣٠ صفحة', t, 70)); t += 70;
-        blocks.push(B('exercise', 'تمرين', t, 60)); t += 60;
-        blocks.push(B('skill', 'تعلم مهارة جديدة', t, 120)); t += 120;
-        blocks.push(B('break_asr', 'براح لحد العصر', t, p.asr - t)); t = p.asr;
-        blocks.push(B('asr', 'العصر', t, 10, false)); t += 10;
-        blocks.push(B('adhkar_ev', 'أذكار المساء', t, 10)); t += 10;
-        blocks.push(B('quran10', 'قرآن ١٠ صفحات', t, 25)); t += 25;
-        blocks.push(B('rest_nosocial', 'راحة من غير سوشيال ميديا', t, p.maghrib - t)); t = p.maghrib;
-        blocks.push(B('maghrib', meta.fasting ? 'المغرب (الإفطار)' : 'المغرب', t, 10, false)); t += 10;
-        blocks.push(B('rest1', 'راحة', t, p.isha - t)); t = p.isha;
-        blocks.push(B('isha', 'العشاء', t, 10, false)); t += 10;
-        blocks.push(B('rest2', 'راحة', t, T(23, 50) - t));
-        blocks.push(B('adhkar_sleep', 'أذكار النوم', T(23, 50), 10));
-        blocks.push(B('sleep', 'النوم', T(24, 0), null, false));
-      }
-    } else if (phase === 'eid') {
-      t = T(7, 30);
-      blocks.push(B('wake', 'الصحيان', t, null));
-      blocks.push(B('adhkar_pm', 'أذكار الصباح', t, 15)); t += 15;
-      blocks.push(B('eid_prayer', 'صلاة العيد', t, 60)); t += 60;
-      blocks.push(B('breakfast', 'فطار العيد', t, 45)); t += 45;
-      blocks.push(B('family', 'زيارة الأهل', t, p.dhuhr - t)); t = p.dhuhr;
-      blocks.push(B('dhuhr', 'الظهر', t, 10, false)); t += 10;
-      blocks.push(B('rest1', 'راحة', t, p.asr - t, false)); t = p.asr;
-      blocks.push(B('asr', 'العصر', t, 10, false)); t += 10;
-      blocks.push(B('break', 'براح', t, p.maghrib - t, false)); t = p.maghrib;
-      blocks.push(B('maghrib', 'المغرب', t, 10, false)); t += 10;
-      blocks.push(B('rest2', 'راحة', t, p.isha - t, false)); t = p.isha;
-      blocks.push(B('isha', 'العشاء', t, 10, false)); t += 10;
-      blocks.push(B('quran10', 'قرآن ١٠ صفحات', t, 25)); t += 25;
-      blocks.push(B('adhkar_sleep', 'أذكار النوم', T(22, 50), 10));
-      blocks.push(B('sleep', 'النوم', T(23, 0), null, false));
-    } else { // ramadan
-      t = p.fajr - 60;
-      blocks.push(B('suhoor', 'السحور', t, 35)); t += 35;
-      blocks.push(B('quran10', 'قرآن ١٠ صفحات', t, 25)); t += 25;
-      blocks.push(B('fajr', 'الفجر', t, 10, false)); t += 10;
-      blocks.push(B('adhkar_pm', 'أذكار الصباح', t, 15)); t += 15;
-      blocks.push(B('exercise', 'تمرين', t, 60)); t += 60;
-      if (type === 'school') {
-        blocks.push(B('school', 'المدرسة', T(7, 0), 300)); t = T(12, 0);
-      } else if (type === 'friday') {
-        blocks.push(B('lesson', 'درس الشيخ أمجد سمير', T(7, 0), 60)); t = T(8, 0);
-        blocks.push(B('break_dhuhr', 'براح لحد الظهر', t, p.dhuhr - t)); t = p.dhuhr;
+        if (t < T(7, 0)) push('break', 'براح', t, T(7, 0) - t, false);
+        push('lesson', 'درس الشيخ أمجد سمير', T(7, 0), 60);
+        t = fill(T(8, 0), DH, [{ k: 'quran30', l: 'قرآن ٣٠ صفحة', d: 70 }]);
+        pray('dhuhr', 'الجمعة — خطبة وصلاة', DH, 60);
+        t = DH + 60;
       } else {
-        blocks.push(B('break_dhuhr', 'براح لحد الظهر', t, p.dhuhr - t)); t = p.dhuhr;
+        t = fill(t, DH, [{ k: 'quran30', l: 'قرآن ٣٠ صفحة', d: 70 }, { k: 'exercise', l: 'تمرين', d: 60 }]);
+        pray('dhuhr', 'الظهر', DH, 10);
+        t = DH + 10;
       }
-      t = p.dhuhr;
-      blocks.push(B('dhuhr', 'الظهر', t, 10, false)); t += 10;
-      blocks.push(B('rest1', 'راحة', t, p.asr - t)); t = p.asr;
-      blocks.push(B('asr', 'العصر', t, 10, false)); t += 10;
-      blocks.push(B('adhkar_ev', 'أذكار المساء', t, 10)); t += 10;
-      blocks.push(B('quran30', 'قرآن ٣٠ صفحة', t, 70)); t += 70;
-      blocks.push(B('rest_maghrib', 'راحة لحد المغرب', t, p.maghrib - t)); t = p.maghrib;
-      blocks.push(B('maghrib', 'المغرب (الإفطار)', t, 10, false)); t += 10;
-      if (p.isha > t) { blocks.push(B('rest_isha', 'راحة لحد العشاء', t, p.isha - t, false)); t = p.isha; }
-      blocks.push(B('isha', 'العشاء', t, 10, false)); t += 10;
-      var twEnd = Math.max(T(21, 30), t + 60);
-      blocks.push(B('taraweeh', 'التراويح', t, twEnd - t)); t = twEnd;
-      blocks.push(B('study1', 'مذاكرة', t, T(23, 20) - t)); t = T(23, 20);
-      blocks.push(B('adhkar_sleep', 'أذكار النوم', t, 10)); t += 10;
-      blocks.push(B('sleep', 'النوم', T(23, 30), null, false));
+      fill(t, AS, [
+        { k: 'lunch', l: 'غدا وراحة', d: 45, a: false },
+        { k: 'rest1', l: 'راحة', d: 30, a: false },
+        { k: 'quran10', l: 'قرآن ١٠ صفحات', d: 25 }
+      ]);
+      pray('asr', 'العصر', AS, 10);
+      push('adhkar_ev', 'أذكار المساء', AS + 10, 10);
+      fill(AS + 20, MG, [{ k: 'study1', l: 'مذاكرة', d: MG - (AS + 20) }]);
+      pray('maghrib', mgLabel, MG, 10);
+      var iftar = Math.min(45, Math.max(20, IS - (MG + 10)));
+      push('iftar', 'الإفطار', MG + 10, iftar, false);
+      fill(MG + 10 + iftar, IS, [{ k: 'rest_isha', l: 'راحة لحد العشاء', d: 30, a: false }]);
+      pray('isha', 'العشاء', IS, 10);
+      var tw = Math.min(90, Math.max(30, T(21, 30) - (IS + 10)));
+      push('taraweeh', 'التراويح', IS + 10, tw);
+      fill(IS + 10 + tw, T(23, 20), [{ k: 'study2', l: 'مذاكرة', d: T(23, 20) - (IS + 10 + tw) }]);
+      push('adhkar_sleep', 'أذكار النوم', T(23, 20), 10);
+      push('sleep', 'النوم', T(23, 30), null, false);
+      return finish(L);
     }
-    return finish(blocks);
+
+    /* ---------- باقي الأيام: اليوم بيبدأ من الفجر ---------- */
+    var q = phase === 'shaban'
+      ? { k: 'quran30', l: 'قرآن ٣٠ صفحة', d: 70 }
+      : (phase === 'rajab' ? { k: 'quran20', l: 'قرآن ٢٠ صفحة', d: 45 } : { k: 'quran10', l: 'قرآن ١٠ صفحات', d: 25 });
+    push('wake', 'الصحيان', F - 25, null, false);
+    push('wudu', 'وضوء وقيام', F - 25, 25);
+    pray('fajr', 'الفجر', F, 10);
+    push('adhkar_pm', 'أذكار الصباح', F + 10, 15);
+    t = fill(F + 25, SR, [{ k: q.k, l: q.l, d: q.d }]);
+    push('sunrise', 'الشروق', SR, 10, false);
+    t = SR + 10;
+
+    if (type === 'school') {
+      t = schoolPart(t);
+      fill(t, AS, [
+        { k: 'lunch', l: 'غدا وراحة', d: 45, a: false },
+        { k: 'homework', l: 'واجب', d: 60 },
+        { k: 'exercise', l: 'تمرين', d: 60 },
+        { k: 'breakfast', l: 'فطار', d: 30, a: false }
+      ]);
+    } else if (type === 'friday') {
+      if (t < T(10, 0)) { push('rest_after_fajr', 'نوم بعد الفجر', t, T(10, 0) - t, false); t = T(10, 0); }
+      fill(t, DH - 60, [
+        { k: 'lesson', l: 'درس الشيخ أمجد سمير', d: 60 },
+        { k: 'break', l: 'براح', d: 30, a: false },
+        { k: q.k, l: q.l, d: q.d },
+        { k: 'exercise', l: 'تمرين', d: 60 },
+        { k: 'breakfast', l: 'فطار', d: 30, a: false },
+        { k: 'homework', l: 'واجب', d: 60 }
+      ]);
+      pray('dhuhr', 'الجمعة — خطبة وصلاة', DH, 60);
+      fill(DH + 60, AS, [{ k: 'lunch', l: 'غدا وراحة', d: 45, a: false }, { k: 'rest1', l: 'راحة', d: 30, a: false }]);
+    } else if (type === 'eid') {
+      pray('eid_prayer', 'صلاة العيد', Math.max(SR + 20, t), 60);
+      t = tRef;
+      push('breakfast', 'فطار العيد', t, 45, false);
+      t += 45;
+      fill(t, DH, [{ k: 'family', l: 'زيارة الأهل', d: DH - t }]);
+      pray('dhuhr', 'الظهر', DH, 10);
+      fill(DH + 10, AS, [{ k: 'rest1', l: 'راحة', d: AS - DH - 10, a: false }]);
+    } else {
+      if (t < T(10, 0)) { push('rest_after_fajr', 'نوم بعد الفجر', t, T(10, 0) - t, false); t = T(10, 0); }
+      fill(t, DH - (dow === 5 ? 60 : 0), [
+        { k: q.k, l: q.l, d: q.d },
+        { k: 'break', l: 'براح', d: 30, a: false },
+        { k: 'exercise', l: 'تمرين', d: 60 },
+        { k: 'breakfast', l: 'فطار', d: 30, a: false },
+        { k: 'homework', l: 'واجب', d: 60 },
+        { k: 'skill', l: 'تعلم مهارة جديدة', d: 120 }
+      ]);
+      pray('dhuhr', dow === 5 ? 'الجمعة — خطبة وصلاة' : 'الظهر', DH, dow === 5 ? 60 : 10);
+      fill(DH + (dow === 5 ? 60 : 10), AS, [{ k: 'rest1', l: 'راحة', d: AS - DH - (dow === 5 ? 60 : 10), a: false }]);
+    }
+
+    /* ---------- العصر → المغرب → العشاء → النوم ---------- */
+    pray('asr', 'العصر', AS, 10);
+    push('adhkar_ev', 'أذكار المساء', AS + 10, 10);
+    fill(AS + 20, MG, [{ k: 'study1', l: 'مذاكرة', d: MG - (AS + 20) }]);
+    pray('maghrib', mgLabel, MG, 10);
+    fill(MG + 10, IS, [{ k: 'study2', l: 'مذاكرة', d: IS - (MG + 10) }]);
+    pray('isha', 'العشاء', IS, 10);
+    t = fill(IS + 10, T(21, 0), [{ k: 'study3', l: 'مذاكرة', d: T(21, 0) - (IS + 10) }]);
+    fill(t, T(22, 50), [{ k: 'rest2', l: 'راحة', d: T(22, 50) - t, a: false }]);
+    push('adhkar_sleep', 'أذكار النوم', T(22, 50), 10);
+    push('sleep', 'النوم', T(23, 0), null, false);
+    return finish(L);
   }
 
-  var PASSIVE = { break: 1, break_asr: 1, break_dhuhr: 1, rest1: 1, rest2: 1, rest_nosocial: 1, rest_maghrib: 1, lunch: 1 };
+  var PASSIVE = { break: 1, break_asr: 1, break_dhuhr: 1, rest1: 1, rest2: 1, rest_nosocial: 1, rest_maghrib: 1, rest_isha: 1, rest_after_fajr: 1, lunch: 1, iftar: 1, family: 1 };
   function finish(list) {
     for (var i = 0; i < list.length; i++) if (PASSIVE[list[i].k]) list[i].act = false;
     return list;
@@ -4735,7 +4869,7 @@ var Sync = (function () {
   var WD = ['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'];
   var WDS = ['حد','اتنين','تلات','أربع','خميس','جمعة','سبت'];
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-  var EID_DATE = '2027-03-09';
+  var EID_DATE = '2027-03-10'; // ١ شوال ١٤٤٨ — بعد آخر يوم في الخطة (٣٠ رمضان = ٩ مارس)
   var PHASES = [
     { id: 'rajab', name: 'رجب', from: '2026-12-10', to: '2027-01-08' },
     { id: 'shaban', name: 'شعبان', from: '2027-01-09', to: '2027-02-07' },
@@ -4860,21 +4994,38 @@ var Sync = (function () {
   }
   function revLabel(x) { return 'مراجعة: ' + revNames(x); }
   function revMinutes(x) { return Math.min(60, REV_MIN * Math.max(1, x.items.length)); }
-  function revFreeSlot(list, from, latest, need) {
+  /* جلسة المراجعة بتتحط في فجوة فاضية، وما بتعدّيش على وقت صلاة،
+     وبتخلص قبل الصلاة اللي بعدها بـ٥ دقايق على الأقل. */
+  function revFreeSlot(list, from, latest, need, s) {
     need = need || REV_MIN;
-    for (var t = from; t <= latest; t += 5) {
-      var clash = false;
+    var pr = s ? prayer(s) : null;
+    var marks = pr ? [pr.fajr, pr.sunrise, pr.dhuhr, pr.asr, pr.maghrib, pr.isha] : [];
+    function hitsPrayer(a, b) {
+      for (var i = 0; i < marks.length; i++) if (marks[i] > a && marks[i] < b) return true;
+      return false;
+    }
+    function busy(t, need2) {
+      if (hitsPrayer(t, t + need2 + 5)) return true;
       for (var i = 0; i < list.length; i++) {
         var b = list[i]; if (!b.s && b.s !== 0) continue;
         var be = (b.e || b.s + 20);
-        if (t < be && t + need > b.s) { clash = true; break; }
+        if (t < be && t + need2 > b.s) return true;
       }
-      if (!clash) return t;
+      return false;
     }
-    /* اليوم مليان مذاكرة — الجلسة بتتحط قبل بلوك المذاكرة بالظبط وبتتعرض
-       كسطر «جلسة مراجعة · ٢٥ دقيقة» من غير توقيت، مش بلوك مستقل بيزحم الجدول */
-    for (var k = 0; k < list.length; k++) { if (list[k].s >= from) return list[k].s; }
-    return from;
+    var t, win = [[from, latest], [latest, T(23, 0)]];
+    for (var w = 0; w < win.length; w++) {
+      for (t = win[w][0]; t + need <= win[w][1]; t += 5) {
+        if (!busy(t, need)) return t;
+      }
+    }
+    // مساحة ضيقة: بناخد أقصر جلسة ممكنة في أول فجوة مناسبة
+    for (var w2 = 0; w2 < win.length; w2++) {
+      for (t = win[w2][0]; t + 10 <= win[w2][1]; t += 5) {
+        if (!busy(t, 10)) return t;
+      }
+    }
+    return null;
   }
 
   function meta(s) {
@@ -4892,10 +5043,37 @@ var Sync = (function () {
     var TYPES = { school: 'يوم مدرسة', friday: 'يوم من غير مدرسة', saturday: 'يوم من غير مدرسة', exam: 'يوم امتحان', free: 'يوم من غير مدرسة' };
     return { phase: ph.id, phaseName: ph.name, type: type, typeLabel: TYPES[type], hijriDay: hd, idx: i, fasting: fasting, dow: dow };
   }
-  function prayer(s) {
-    var p = D.prayer[idxOf(s)];
-    return p ? { fajr: p[0], dhuhr: p[1], asr: p[2], maghrib: p[3], isha: p[4] } : null;
+  /* مكان الحساب: المدينة المختارة، والافتراضي الإسكندرية */
+  function place() {
+    var x = db.place;
+    if (!x || typeof x !== 'object') x = db.place = { n: 'الإسكندرية', lat: 31.2001, lon: 29.9187, tz: 2 };
+    if (typeof x.lat !== 'number' || typeof x.lon !== 'number' || !isFinite(x.lat) || !isFinite(x.lon)) { x.lat = 31.2001; x.lon = 29.9187; }
+    if (typeof x.tz !== 'number' || !isFinite(x.tz)) x.tz = 2;
+    if (!x.n) x.n = 'الإسكندرية';
+    return x;
   }
+  /* مواقيت اليوم: بتتحسب فعليًا من موقع المستخدم (مش ساعات ثابتة).
+     لو الحساب فشل لأي سبب، بنرجع لجدول المواقيت المدمج. */
+  var _pCache = {}, _pKey = '';
+  function prayer(s) {
+    var pl = place();
+    var key = pl.lat + ',' + pl.lon + ',' + pl.tz;
+    if (key !== _pKey) { _pCache = {}; _pKey = key; }
+    if (Object.prototype.hasOwnProperty.call(_pCache, s)) return _pCache[s];
+    var t = null;
+    try { t = PrayerCalc.times(s, pl.lat, pl.lon, pl.tz); } catch (e) { t = null; }
+    if (!t) {
+      var q = D.prayer[idxOf(s)];
+      t = q ? { fajr: q[0], sunrise: q[1] - 82, dhuhr: q[1], asr: q[2], maghrib: q[3], isha: q[4] } : null;
+    }
+    if (t) _pCache[s] = t;
+    return t;
+  }
+  /* جسر لطبقة الأذان (سكريبت منفصل) عشان تستخدم نفس الحساب */
+  window.P90PrayerTimes = function (dISO) {
+    var t = prayer(dISO);
+    return t ? { fajr: t.fajr, dhuhr: t.dhuhr, asr: t.asr, maghrib: t.maghrib, isha: t.isha } : null;
+  };
   function hm2min(t) {
     var a = String(t || '').split(':'), h = parseInt(a[0], 10), mi = parseInt(a[1], 10);
     if (isNaN(h)) return null;
@@ -4922,6 +5100,8 @@ var Sync = (function () {
   if (!db.pages) db.pages = {};
   if (!db.holidays) db.holidays = {};
   if (!db.order) db.order = {};
+  /* المدينة اللي مواقيت الصلاة بتتحسب عليها — الافتراضي الإسكندرية */
+  if (!db.place || typeof db.place !== 'object') db.place = { n: 'الإسكندرية', lat: 31.2001, lon: 29.9187, tz: 2 };
   if (!db.token) db.token = null;
   if (!db.exams || !db.exams.from || !db.exams.to || db.exams.from > db.exams.to) db.exams = null;
   /* مواد الطالب ومواعيد امتحاناتها: [{n: اسم المادة, d: تاريخ الامتحان}]
@@ -5020,21 +5200,11 @@ var MQ=(function(){
     '<div class="mqPage" id="mqPage" aria-label="نص صفحة المصحف"><p class="mqEmpty">بيفتح المصحف…</p></div>'+
     '<div class="mqFocusFoot"><div class="mqFocusMinor"><span id="mqTrack">المنشاوي · مرتّل</span><div class="mqFocusActions"><button type="button" class="mqIcon" data-mq="prev" aria-label="الصفحة السابقة">'+mi('prev')+'</button><button type="button" class="mqIcon" data-mq="next" aria-label="الصفحة التالية">'+mi('next')+'</button><button type="button" class="mqIcon" data-mq="tafsir" aria-label="التفسير" title="التفسير" disabled>'+mi('book')+'</button><button type="button" data-mq="read" id="mqRead" aria-pressed="false" disabled>قرأت الصفحة</button></div></div>'+
       '<button type="button" data-mq="toggle" id="mqToggle" aria-label="تشغيل التلاوة" disabled><span id="mqGlyph" aria-hidden="true">▶</span></button></div>'+
-    '<div class="mqDock" id="mqDock" role="toolbar" aria-label="تنقّل المصحف">'+
-      '<button type="button" data-mq="prev" aria-label="الصفحة السابقة" title="السابقة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button>'+
-      '<button type="button" data-mq="mark" id="mqDockMark" aria-pressed="false" aria-label="علامة على الصفحة" title="علامة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v17l-6-4-6 4z"/></svg></button>'+
-      '<button type="button" data-mq="share" aria-label="مشاركة الصفحة" title="مشاركة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L8 8m4-4 4 4"/><path d="M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/></svg></button>'+
-      '<button type="button" data-mq="toggle" id="mqDockPlay" class="mqDockPlay" aria-label="تشغيل التلاوة" title="تلاوة"><span id="mqDockGlyph" aria-hidden="true">▶</span></button>'+
-      '<button type="button" data-mq="browse" class="mqDockPage" aria-label="اذهب لصفحة أو سورة أو جزء" title="اذهب لصفحة"><b id="mqDockPage">١</b><small>صفحة</small></button>'+
-      '<button type="button" data-mq="read" id="mqDockRead" aria-pressed="false" aria-label="قرأت الصفحة" title="قرأت"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4 10-10"/></svg></button>'+
-      '<button type="button" data-mq="next" aria-label="الصفحة التالية" title="التالية"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></button>'+
-    '</div>'+
     '<div class="mqStatus" id="mqStatus" aria-live="polite"></div>'+
     '<div class="mqOverlay" id="mqOverlay" hidden><div class="mqSheet" role="dialog" aria-modal="true" aria-labelledby="mqSheetTitle"><div class="mqSheetHead"><strong id="mqSheetTitle"></strong><button data-mq="close" aria-label="إغلاق">✕</button></div><div id="mqBody"></div></div></div></section>';}
   function btn(action){return root.querySelector('[data-mq="'+action+'"]');}
   function statusLabel(){
     if(!root)return;
-    setTimeout(dockSync,0);
     q('mqGlyph').textContent=wanted?'❚❚':'▶';
     q('mqToggle').setAttribute('aria-label',wanted?'إيقاف مؤقت':'تشغيل');
     q('mqToggle').classList.toggle('on',playing);
@@ -5043,7 +5213,6 @@ var MQ=(function(){
     var replay=btn('replay'), forward=btn('forward');if(replay)replay.disabled=selected<0;if(forward)forward.disabled=selected<0;
   }
   function updateHeader(){
-    setTimeout(dockSync,0);
     var i=page-1, s0=sur(P[i]), s1=sur(P[i+1]-1), a=[];
     for(var s=s0;s<=s1;s++)a.push(name(s));
     var j0=locate(J,P[i])+1,j1=locate(J,P[i+1]-1)+1;
@@ -5293,67 +5462,10 @@ var MQ=(function(){
     }).catch(function(){if(v===sheetVersion&&b===q('mqBody'))b.innerHTML='<p class="mqEmpty">التفسير مش متاح دلوقتي. اتأكد من النت وجرّب تاني.</p>';});
   }
   function remove(p){var x=state();x.marks=x.marks.filter(function(i){return i!==p;});save();updateHeader();}
-  function sharePage(){
-    var url=location.origin+location.pathname+'?mqp='+page+'#quran';
-    var text='صفحة '+ar(page)+' من المصحف — خطة ٩٠ يوم';
-    if(navigator.share){try{navigator.share({title:'خطة ٩٠ يوم',text:text,url:url}).catch(function(){});return;}catch(e){}}
-    if(navigator.clipboard&&navigator.clipboard.writeText){
-      navigator.clipboard.writeText(url).then(function(){say('اتنسخ لينك الصفحة.');},function(){say('لينك الصفحة: '+url);});
-    } else say('لينك الصفحة: '+url);
-  }
-  function dockSync(){
-    if(!root)return;
-    var mk=q('mqMark'), dk=q('mqDockMark'), g=q('mqGlyph'), dg=q('mqDockGlyph'), rd=q('mqRead'), dr=q('mqDockRead'), pg=q('mqDockPage'), pl=q('mqToggle');
-    if(mk&&dk){var on=mk.getAttribute('aria-pressed')==='true';dk.setAttribute('aria-pressed',on?'true':'false');dk.classList.toggle('on',on);}
-    if(g&&dg)dg.textContent=g.textContent;
-    if(rd&&dr){dr.disabled=!!rd.disabled;dr.classList.toggle('done',!!rd.disabled);}
-    if(pl&&q('mqDockPlay')){var pb=q('mqDockPlay');pb.classList.toggle('on',pl.classList.contains('on'));}
-    if(pg)pg.textContent=ar(page);
-  }
-  function dockSetup(host){
-    var dock=q('mqDock');if(!dock)return;
-    dockSync();
-    var last=0,tapAt=0;
-    host.addEventListener('scroll',function(){if(Date.now()-tapAt<500)return;var y=host.scrollTop;if(y>last+6){dock.classList.add('hide');}else if(y<last-6){dock.classList.remove('hide');}last=y;},{passive:true});
-    var sx=0,sy=0,moved=false;
-    host.addEventListener('touchstart',function(e){if(e.touches.length!==1)return;sx=e.touches[0].clientX;sy=e.touches[0].clientY;moved=false;},{passive:true});
-    host.addEventListener('touchmove',function(e){if(e.touches.length!==1)return;if(Math.abs(e.touches[0].clientX-sx)>10||Math.abs(e.touches[0].clientY-sy)>10)moved=true;},{passive:true});
-    host.addEventListener('click',function(e){if(moved){moved=false;return;}if(e.target.closest('[data-mv],[data-mintro]'))return;tapAt=Date.now();dock.classList.toggle('hide');});
-  }
-  function swipeSetup(host){
-    var x0=0,y0=0,dx=0,active=false,busy=false,fit=null,TH=52;
-    function tf(el,v,anim){if(!el)return;el.style.transition=anim?'transform .18s ease-out':'none';el.style.transform='translate3d('+v+'px,0,0)';}
-    function end(){
-      if(!active||busy){active=false;return;}active=false;
-      var dir=dx<-TH?1:(dx>TH?-1:0);
-      if(!dir||(dir>0&&page>=total)||(dir<0&&page<=1)){tf(fit,0,true);return;}
-      busy=true;var w=host.clientWidth||360;
-      tf(fit,dir>0?-w:w,true);
-      setTimeout(function(){
-        step(dir);
-        var nf=q('mqFit');
-        if(nf){nf.style.transition='none';nf.style.transform='translate3d('+(dir>0?w:-w)+'px,0,0)';
-          requestAnimationFrame(function(){requestAnimationFrame(function(){nf.style.transition='transform .22s cubic-bezier(.2,.8,.3,1)';nf.style.transform='translate3d(0,0,0)';});});}
-        setTimeout(function(){busy=false;if(nf){nf.style.transition='';nf.style.transform='';}},280);
-      },170);
-    }
-    host.addEventListener('touchstart',function(e){if(busy||e.touches.length!==1)return;x0=e.touches[0].clientX;y0=e.touches[0].clientY;dx=0;active=true;fit=q('mqFit');},{passive:true});
-    host.addEventListener('touchmove',function(e){
-      if(!active||busy||e.touches.length!==1)return;
-      var t=e.touches[0];dx=t.clientX-x0;var dy=t.clientY-y0;
-      if(Math.abs(dy)>Math.abs(dx)&&Math.abs(dy)>12){active=false;tf(fit,0,true);return;}
-      if(Math.abs(dx)>6){try{e.preventDefault();}catch(_){}var edge=(dx<0&&page>=total)||(dx>0&&page<=1);tf(fit,edge?dx*0.25:dx,false);}
-    },{passive:false});
-    host.addEventListener('touchend',end,{passive:true});
-    host.addEventListener('touchcancel',function(){active=false;tf(q('mqFit'),0,true);},{passive:true});
-  }
-
   function bind(){
     root=document.getElementById('mqReader');if(!root)return;
     document.body.classList.add('mq-focused');
-    var R=root;selected=-1;var initial=jump||last();jump=null;
-    var dlm=/[?&]mqp=(\d+)/.exec(location.search); if(dlm){var dp=pNum(dlm[1]); if(dp>=1)initial=dp;}
-    show(initial);
+    var R=root;selected=-1;var initial=jump||last();jump=null;show(initial);
     R.addEventListener('click',function(e){
       var t=e.target.closest('[data-mq],[data-mv],[data-mintro],[data-mjump],[data-mremove]');
       if(!t){if(e.target===q('mqOverlay'))close();return;}
@@ -5372,7 +5484,6 @@ var MQ=(function(){
         case 'retry':show(page);break;
         case 'read':noteRead();break;
         case 'mark':if(marked()){remove(page);say('اتشالت العلامة.');}else{state().marks.push(page);save();updateHeader();say('اتحفظت العلامة.');}break;
-        case 'share':sharePage();break;
         case 'toggle':if(wanted)pause();else play(selected>=0?selected:P[page-1],false,selected>=0?isIntro:introVerse(P[page-1]));break;
         case 'replay':play(selected,true,isIntro);break;
         case 'forward':advance(true);break;
@@ -5403,7 +5514,9 @@ var MQ=(function(){
     if(document.fonts){document.fonts.load('24px AmiriQuran','\u0628\u0633\u0645').then(queueFit,queueFit);document.fonts.ready.then(queueFit);}
     window.addEventListener('resize',queueFit);
     host.tabIndex=-1;host.addEventListener('keydown',function(e){if(e.key==='ArrowRight'&&page<total){e.preventDefault();show(page+1);}if(e.key==='ArrowLeft'&&page>1){e.preventDefault();show(page-1);}});
-    swipeSetup(host);dockSetup(host);
+    host.addEventListener('touchstart',function(e){start=e.touches.length===1?[e.touches[0].clientX,e.touches[0].clientY]:null;},{passive:true});
+    host.addEventListener('touchcancel',function(){start=null;},{passive:true});
+    host.addEventListener('touchend',function(e){if(!start)return;var t=e.changedTouches[0],dx=t.clientX-start[0],dy=t.clientY-start[1];start=null;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.5&&((dx>0&&page<total)||(dx<0&&page>1))){e.preventDefault();show(page+(dx>0?1:-1));}},{passive:false});
   }
   function unmount(){document.body.classList.remove('mq-focused');if(!root)return;if(fitObserver){fitObserver.disconnect();fitObserver=null;}if(fitFrame){cancelAnimationFrame(fitFrame);fitFrame=0;}window.removeEventListener('resize',queueFit);stop();root=null;sheetVersion++;}
   window.addEventListener('pagehide',unmount);
@@ -5450,11 +5563,14 @@ var MQ=(function(){
       /* أول فجوة فاضية بعد العصر — عشان الجلسة تتحط في ميعاد معقول
          ومتزحمش أي مهمة تانية، والترتيب يفضل زمني */
       var rvm = revMinutes(rv);
-      var st = revFreeSlot(list, 16 * 60, 21 * 60, rvm);
-      var blk = { k: 'revp:' + s, label: revLabel(rv), act: true, s: st, e: st + rvm, sub: true };
-      var at = list.length;
-      for (var j = 0; j < list.length; j++) { if (list[j].s > st) { at = j; break; } }
-      list.splice(at, 0, blk);
+      var st = revFreeSlot(list, 16 * 60, 21 * 60, rvm, s);
+      if (st != null) {
+        var fit = Math.min(rvm, Math.max(10, st + rvm) - st);
+        var blk = { k: 'revp:' + s, label: revLabel(rv), act: true, s: st, e: st + fit, sub: true };
+        var at = list.length;
+        for (var j = 0; j < list.length; j++) { if (list[j].s > st) { at = j; break; } }
+        list.splice(at, 0, blk);
+      }
     }
     if (isHoliday(s)) list = holidayBlocks(list);
     return raw ? markOrder(list) : applyOrder(list, s);
@@ -5465,8 +5581,8 @@ var MQ=(function(){
      المدرسة، الأمتحان، المواعيد، النوم) ما بتتحركش، والمهام اللي بينهم
      بتترتب من جديد وأوقاتها بتتوزع بنفس المدد. الترتيب بيتحفظ لكل نوع يوم. */
   var ANCHOR_K = {
-    wake: 1, sleep: 1, suhoor: 1, fajr: 1, dhuhr: 1, asr: 1, maghrib: 1, isha: 1,
-    eid_prayer: 1, school: 1, exam: 1, fixed: 1, lesson: 1, taraweeh: 1, holiday: 1
+    wake: 1, sleep: 1, suhoor: 1, fajr: 1, sunrise: 1, dhuhr: 1, asr: 1, maghrib: 1, isha: 1,
+    wudu: 1, iftar: 1, eid_prayer: 1, school: 1, exam: 1, fixed: 1, lesson: 1, taraweeh: 1, holiday: 1
   };
   var GRIP_ICO = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>';
 
@@ -5539,15 +5655,23 @@ var MQ=(function(){
     // المواعيد الأصلية للمهام بتفضل هي نفسها (نفس عدد المهام ونفس الأماكن)،
     // وكل مهمة بتاخد أقرب موعد فاضي بترتيبها الجديد — فوق بعضها مستحيل،
     // والمواعيد الثابتة (الصلاوات والنوم) مبتتحركش.
-    var slots = [];
+    var slots = [], anchors = [], q, w;
     for (i = 0; i < pool.length; i++) slots.push(pool[i].s);
     slots.sort(function (a, b) { return a - b; });
-    var prev = -1;
+    for (q = 0; q < fixed.length; q++) if (fixed[q].s != null) anchors.push(fixed[q].s);
+    anchors.sort(function (a, b) { return a - b; });
+    var prev = -1, kept = [];
     for (i = 0; i < out.length; i++) {
       var b = out[i], d = b.e - b.s, st = (i < slots.length ? slots[i] : prev);
       if (prev > st) st = prev;
-      b.s = st; b.e = st + d; prev = b.e;
+      // سقف البلوك: أول موعد ثابت (صلاة/مدرسة/نوم) بعده — عشان ما يعدّيهوش
+      var cap = 1440;
+      for (w = 0; w < anchors.length; w++) { if (anchors[w] > st) { cap = anchors[w]; break; } }
+      if (st + d > cap) d = cap - st;
+      if (d < 5) continue;                    // مفيش مكان من غير ما يعدّي صلاة
+      b.s = st; b.e = st + d; prev = b.e; kept.push(b);
     }
+    out = kept;
     var all = fixed.concat(out);
     all.sort(function (a, b) { return (a.s - b.s) || ((a.e || 0) - (b.e || 0)); });
     return all;
@@ -8842,6 +8966,7 @@ var MQ=(function(){
     var st = ntfStatus(), bat = batteryState();
     var h = '<div class="backrow"><button class="back" data-stclose="1">' + I.back + ' رجوع</button></div>';
     h += themeCardHTML();
+    h += cityCardHTML();
     h += '<div class="sec" style="padding-top:6px"><div class="sec-head"><h2>الإعدادات</h2>' +
       '<span class="admin-badge">الجهاز</span></div>';
     h += '<div id="stSlot"></div></div>';
@@ -8957,8 +9082,32 @@ var MQ=(function(){
     return '<div class="st-card" id="p90DarkRow"><div class="p90-theme-label"><b id="p90ThemeTitle">المظهر</b><small>بيغيّر شكل التطبيق كله</small></div>'+
       '<div class="p90-theme-choices" role="group" aria-labelledby="p90ThemeTitle"><button type="button" data-p90-theme="light" aria-pressed="'+(!dark)+'">فاتح</button><button type="button" data-p90-theme="dark" aria-pressed="'+dark+'">غامق</button></div></div>';
   }
+  /* مواقيت الصلاة: المدينة اللي الحساب بيتم عليها */
+  function cityCardHTML() {
+    var pl = place();
+    var opts = '', i, c;
+    for (i = 0; i < PrayerCalc.CITIES.length; i++) {
+      c = PrayerCalc.CITIES[i];
+      var sel = (Math.abs(c.lat - pl.lat) < 0.02 && Math.abs(c.lon - pl.lon) < 0.02);
+      opts += '<option value="' + i + '"' + (sel ? ' selected' : '') + '>' + c.n + '</option>';
+    }
+    var t = prayer(todayISO()) || {};
+    function row(n, m) { return m == null ? '' : '<div class="pt-row"><span>' + n + '</span><b dir="ltr">' + fmt(m) + '</b></div>'; }
+    return '<div class="st-card" id="p90CityCard"><div class="sec-head"><h2>مواقيت الصلاة</h2><span class="meta">' + pl.n + '</span></div>' +
+      '<div class="pt-city"><label for="p90City">المدينة</label><select id="p90City">' + opts + '</select></div>' +
+      '<div class="pt-times">' + row('الفجر', t.fajr) + row('الشروق', t.sunrise) + row('الظهر', t.dhuhr) + row('العصر', t.asr) + row('المغرب', t.maghrib) + row('العشاء', t.isha) + '</div>' +
+      '<div class="st-msg" id="p90CityMsg">المواقيت بتتحسب لموقعك، والجدول كله (٩٠ يوم وعرض اليوم والمراجعة) مبني عليها.</div></div>';
+  }
   function stBind(){
     remBind();
+    var citySel = document.getElementById('p90City');
+    if (citySel) citySel.addEventListener('change', function () {
+      var c = PrayerCalc.CITIES[+citySel.value] || PrayerCalc.CITIES[0];
+      db.place = { n: c.n, lat: c.lat, lon: c.lon, tz: 2 };
+      save();
+      render();
+      window.scrollTo(0, 0);
+    });
     var row=document.getElementById('p90DarkRow');if(!row)return;
     row.addEventListener('click',function(e){
       var btn=e.target.closest('[data-p90-theme]');if(!btn)return;
@@ -10092,20 +10241,16 @@ html.dark .zktabs button[aria-selected="true"],html.dark .chips button[aria-sele
 html.dark .btn,html.dark .kbtn,html.dark .adh-btns .b.prim,html.dark .ntf-word.on,html.dark .jc.on,html.dark .fd-prev button{background:#0B6B53!important;color:#F4FFFB!important}
 html.dark .btn.ghost{background:#161D1A!important;color:#ECF2EF!important;border:1px solid rgba(236,242,239,.16)!important}
 </style>
-<style id="p90-mq-dock">
-.mqr .mqDock{grid-row:5;display:grid;grid-template-columns:repeat(7,1fr);align-items:center;gap:2px;direction:rtl;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--mq-green);border-top:1px solid rgba(0,0,0,.08);transition:opacity .18s ease,transform .18s ease}
-.mqr .mqDock.hide{opacity:0;transform:translateY(14px);pointer-events:none}
-.mqr .mqDock button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:44px;padding:2px;color:#E7F5EF;background:none;border:0;border-radius:12px}
-.mqr .mqDock button svg{width:20px;height:20px}
-.mqr .mqDock button.on{color:#8FF0CE}
-.mqr .mqDock .mqDockPlay{width:46px;height:46px;min-height:46px;margin:0 auto;border-radius:50%;background:#0F7A5F;color:#fff;font-size:15px;line-height:1}
-.mqr .mqDock .mqDockPlay.on{background:#0B6B53}
-.mqr .mqDock .mqDockPage b{font-size:13px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums}
-.mqr .mqDock .mqDockPage small{font-size:9px;color:#BFE3D6}
-.mqr .mqDock button:disabled{opacity:.42}
-.mqr .mqDock button.done{color:#8FF0CE}
-html.dark .mqr .mqDock{background:#13231D;border-top:1px solid var(--line)}
-.mqr .mqFocusFoot [data-mq="prev"],.mqr .mqFocusFoot [data-mq="next"],.mqr .mqFocusFoot [data-mq="tafsir"],.mqr .mqFocusFoot #mqRead,.mqr .mqFocusFoot #mqToggle{display:none!important}
+<style id="p90-city-css">
+.st-card .pt-city{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 8px}
+.st-card .pt-city label{font-size:13px;color:var(--muted)}
+.st-card .pt-city select{font:inherit;font-size:14px;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:var(--card,#fff);color:var(--ink);min-width:150px}
+.st-card .pt-times{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin-top:2px}
+.st-card .pt-row{display:flex;align-items:baseline;justify-content:space-between;padding:7px 10px;border-radius:10px;background:var(--chip,#F2F6F4)}
+.st-card .pt-row span{font-size:12.5px;color:var(--muted)}
+.st-card .pt-row b{font-size:13.5px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+html.dark .st-card .pt-row{background:#1A2320}
+html.dark .st-card .pt-city select{background:#1A2320}
 </style>
 </body>
 </html>
