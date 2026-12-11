@@ -6569,6 +6569,7 @@ var MQ=(function(){
       '<circle cx="37" cy="37" r="30" fill="none" stroke="#0F7A5F" stroke-width="5" stroke-linecap="round" stroke-dasharray="' + circ + '" stroke-dashoffset="' + off + '" style="transition:stroke-dashoffset .5s cubic-bezier(.2,.8,.3,1)"/></svg>' +
       '<div class="num" dir="ltr">' + ar(done) + '<small>/' + ar(total) + '</small></div></div></div></div>';
 
+    if (!isOther) h += qLegendsRow(s);
     h += '<div style="padding:0 18px 12px"><button class="btn ghost" data-holiday="' + s + '" aria-pressed="' + (isHoliday(s) ? 'true' : 'false') + '" style="width:100%">' + (isHoliday(s) ? 'شيل الإجازة من اليوم ده' : 'علّم اليوم إجازة') + '</button></div>';
     h += ramadanBanner();
     h += revBanner(s);
@@ -6596,7 +6597,7 @@ var MQ=(function(){
         '<div class="stepper"><button data-q="-1" ' + (pg <= 0 ? 'disabled' : '') + '>−</button><button data-q="1" ' + (pg >= target ? 'disabled' : '') + '>+</button></div></div>' +
         '<button class="qopen" data-goto="quran" data-qday="' + esc(s) + '">افتح المصحف ←</button></div>';
     }
-    if (!isOther) h += qLinkRow(s) + qLegendsRow(s);
+    if (!isOther) h += qLinkRow(s);
     h += installHint();
     h += noteBox();
     return h;
