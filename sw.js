@@ -8,10 +8,11 @@
    ========================================================================== */
 'use strict';
 
-var VERSION = 'plan90-v6-2026-12-11i';
+var VERSION = 'plan90-v6-2026-12-11k';
 var CORE = [
   './',
   './index.html',
+  './privacy.html',
   './adhan.m4a',
   './audio/signature.m4a',
   './audio/dhikr.m4a',
@@ -143,7 +144,13 @@ self.addEventListener('notificationclick', function (e) {
   var target = (e.notification.data && e.notification.data.url) || './';
   e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
     for (var i = 0; i < list.length; i++) {
-      if (list[i].url.indexOf(self.registration.scope) === 0 && 'focus' in list[i]) return list[i].focus();
+      var c = list[i];
+      if (c.url.indexOf(self.registration.scope) === 0 && 'focus' in c) {
+        if (target && c.url !== target && c.navigate) {
+          return c.navigate(target).then(function (w) { return (w && w.focus) ? w.focus() : null; }).catch(function () { return c.focus(); });
+        }
+        return c.focus();
+      }
     }
     if (clients.openWindow) return clients.openWindow(target);
   }));

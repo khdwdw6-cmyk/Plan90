@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>سياسة الخصوصية وشروط الاستخدام — خطة ٩٠ يوم</title>
+<meta name="description" content="إيه البيانات اللي بيجمعها تطبيق خطة ٩٠ يوم، وليه، ومين بيشوفها، وإزاي تمسحها.">
+<meta name="theme-color" content="#0C4137">
+<link rel="icon" href="apple-touch-icon.png">
+<script>
+(function(){
+  var dark=false;
+  try{ dark = localStorage.getItem('plan90.theme')==='dark'; }catch(e){}
+  if(!dark){ try{ dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches; }catch(e){} }
+  if(dark) document.documentElement.classList.add('dark');
+})();
+</script>
+<style>
+  :root{
+    --ground:#F5F9F7; --card:#FFFFFF; --ink:#0C4137; --ink-soft:#3C5F56;
+    --line:rgba(12,65,55,.14); --mint:#06D6A0; --emerald:#0F7A5F;
+    --chip:#E8F3EE; --shadow:0 1px 2px rgba(12,65,55,.06),0 14px 34px -22px rgba(12,65,55,.35);
+  }
+  html.dark{
+    --ground:#06221C; --card:#0B2A24; --ink:#E4F5EF; --ink-soft:#A9CFC4;
+    --line:rgba(228,245,239,.16); --mint:#06D6A0; --emerald:#4FD8B0;
+    --chip:#0F3A32; --shadow:0 1px 2px rgba(0,0,0,.3),0 14px 34px -22px rgba(0,0,0,.7);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--ground); color:var(--ink);
+    font-family:'Segoe UI',Tahoma,'Noto Naskh Arabic','Geeza Pro',system-ui,-apple-system,sans-serif;
+    font-size:16px; line-height:1.95; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:760px;margin:0 auto;padding:26px 20px 64px}
+  header{padding:6px 0 18px;border-bottom:1px solid var(--line);margin-bottom:22px}
+  .kicker{display:inline-block;background:var(--chip);color:var(--emerald);font-size:12.5px;
+    padding:4px 12px;border-radius:999px;letter-spacing:.2px}
+  h1{font-size:26px;line-height:1.4;margin:14px 0 8px;font-weight:700}
+  .lede{color:var(--ink-soft);font-size:15.5px;margin:0}
+  h2{font-size:19px;margin:34px 0 10px;font-weight:700;display:flex;gap:10px;align-items:center}
+  h2 .dot{width:9px;height:9px;border-radius:50%;background:var(--mint);flex:none;display:inline-block}
+  h3{font-size:16px;margin:20px 0 6px;font-weight:600;color:var(--emerald)}
+  p{margin:10px 0}
+  ul,ol{margin:10px 0;padding-inline-start:24px}
+  li{margin:7px 0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px;box-shadow:var(--shadow);margin:14px 0}
+  .card.tight{padding:14px 18px}
+  .grid{display:grid;gap:12px}
+  @media(min-width:620px){ .grid.two{grid-template-columns:1fr 1fr} }
+  .lbl{font-size:13px;color:var(--ink-soft);margin:0 0 4px}
+  .val{font-size:15px;margin:0}
+  b,strong{font-weight:700}
+  .note{font-size:14px;color:var(--ink-soft)}
+  a{color:var(--emerald);text-decoration:none;border-bottom:1px solid rgba(15,122,95,.35)}
+  a:hover{border-bottom-color:var(--emerald)}
+  .cta{display:inline-flex;align-items:center;gap:10px;background:var(--ink);color:#fff;
+    padding:12px 20px;border-radius:14px;border:0;font-size:15px;font-weight:600;margin-top:6px}
+  html.dark .cta{background:var(--mint);color:#04231D}
+  .cta:hover{opacity:.92}
+  footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);font-size:13.5px;color:var(--ink-soft)}
+  .back{display:inline-block;margin-top:10px}
+  .tag{font-size:12px;background:var(--chip);color:var(--emerald);padding:2px 8px;border-radius:6px;margin-inline-start:6px}
+  @media print{ body{background:#fff} .cta{display:none} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <span class="kicker">خطة ٩٠ يوم</span>
+  <h1>سياسة الخصوصية وشروط الاستخدام</h1>
+  <p class="lede">الصفحة دي بتقولك بالظبط إيه البيانات اللي التطبيق بيجمعها، وليه، ومين بيشوفها، وإزاي تمسحها.</p>
+</header>
+
+<h2><span class="dot"></span>١) إيه اللي بنجمعه</h2>
+
+<h3>لما تعمل حساب</h3>
+<ul>
+  <li><b>الاسم</b> اللي بتكتبه.</li>
+  <li><b>رقم الموبايل أو البريد الإلكتروني</b> اللي بتسجّل بيه.</li>
+  <li><b>كلمة السر</b> لو حطيت واحدة. بتتخزّن مشفّرة (hash)، ومحدش يقدر يقراها، ولا إحنا.</li>
+</ul>
+
+<h3>تلقائيًا مع استخدام التطبيق</h3>
+<ul>
+  <li><b>رمز الجهاز</b>: معرّف عشوائي (UUID) بيتولّد على جهازك وبيستخدم بدل ما تسجّل دخول كل مرة.</li>
+  <li><b>وقت التسجيل وآخر وقت فتحت فيه التطبيق</b>، وإصدار التطبيق ونوعه.</li>
+  <li><b>تقدّمك في الخطة</b>: المهام اللي علّمت عليها كل يوم، ملخص كل يوم، وعدد صفحات القرآن اللي سجّلتها.</li>
+  <li><b>مسابقة «أسئلة اليوم»</b>: إجاباتك، صح ولا غلط، ونقاطك اليومية والإجمالية.</li>
+  <li><b>الفيد (المجتمع)</b>: الاسم والصورة والنص اللي بتنشرهم، وتعليقاتك وتفاعلاتك.</li>
+  <li><b>الإشعارات</b>: لو فعّلتها، بنحفظ عنوان الإشعار اللي المتصفح بيديه ومفاتيح التشفير بتاعته، ووقت آخر إشعار وصل.</li>
+</ul>
+
+<h3>«المرشد»</h3>
+<p>لما تسأل المرشد سؤال، <b>نص السؤال بس</b> هو اللي بيتبعت لخدمة المرشد على سيرفر التطبيق. مش بيتبعت معاه اسمك ولا رقمك ولا أي حاجة عن تقدّمك.</p>
+
+<h3>اللي بيفضل على جهازك</h3>
+<p>خطتك، وعلاماتك، وإعداداتك، ومظهر التطبيق (فاتح/غامق)، بتتحفظ في متصفح جهازك نفسه، وبتفضل على جهازك. لو مسحت بيانات المتصفح، بيروح معاها.</p>
+
+<h2><span class="dot"></span>٢) ليه بنجمعها</h2>
+<div class="card tight">
+  <ul>
+    <li>عشان تفتح خطتك وعلاماتك من أي جهاز.</li>
+    <li>عشان المسابقة والنقاط وقائمة المتصدّرين تشتغل.</li>
+    <li>عشان الفيد يشتغل ويعرف مين صاحب المنشور.</li>
+    <li>عشان الإشعارات توصلك في وقتها.</li>
+  </ul>
+  <p class="note" style="margin-bottom:0">مفيش إعلانات في التطبيق، ومفيش بيع بيانات، ومفيش تتبّع ليك على مواقع تانية.</p>
+</div>
+
+<h2><span class="dot"></span>٣) مين بيشوف إيه</h2>
+<div class="grid two">
+  <div class="card">
+    <p class="lbl">صاحب التطبيق (لوحة الإدارة)</p>
+    <p class="val">بيشوف الأسماء، ووسيلة التسجيل (رقم أو بريد)، وآخر ظهور، وتقدّمك: عدد المهام اللي خلّصتها كل يوم وصفحات القرآن المسجّلة.</p>
+    <p class="note">الدخول للوحة محمي بـPIN، ومش متاح لأي زائر.</p>
+  </div>
+  <div class="card">
+    <p class="lbl">باقي الطلبة</p>
+    <p class="val">بيشوفوا الاسم والصورة والمنشورات والتعليقات في الفيد، واسمك ونقاطك في «المتصدّرون».</p>
+    <p class="note">مش بيشوفوا رقمك ولا بريدك ولا تقدّمك.</p>
+  </div>
+</div>
+<p class="note">البيانات محفوظة عند مزوّدي استضافة بنستخدمهم لتشغيل التطبيق بس: <b>Supabase</b> (قاعدة البيانات) و<b>Cloudflare</b> (تشغيل الخدمات والإشعارات)، وملفات الموقع مستضافة على <b>GitHub Pages</b>. مفيش بيع بيانات، ومفيش إعلانات، ومفيش تتبّع، ومحدش بياخد بياناتك لغرض غير تشغيل التطبيق.</p>
+
+<h2><span class="dot"></span>٤) مدة الاحتفاظ وإزاي تمسح</h2>
+<ul>
+  <li>بياناتك بتفضل محفوظة طول ما حسابك موجود.</li>
+  <li><b>مسح الحساب:</b> ابعت رسالة واتساب على <b>01098667070</b> واطلب حذف حسابك. هنمسح الحساب والتقدّم والنقاط والمنشورات من قاعدة البيانات.</li>
+  <li>تقدر في أي وقت تمسح بيانات جهازك من إعدادات المتصفح.</li>
+</ul>
+
+<h2><span class="dot"></span>٥) حقوقك</h2>
+<p>من حقك تعرف إيه البيانات المحفوظة عنك، وتطلب تصحيحها أو حذفها، وتوقف استخدام التطبيق في أي وقت.</p>
+
+<h2><span class="dot"></span>٦) الأطفال</h2>
+<p>التطبيق مش موجّه للأطفال أقل من ١٣ سنة. لو عرفت إن حد تحت السن عمل حساب، ابعتلنا على نفس الرقم وهنحذفه.</p>
+
+<h2><span class="dot"></span>٧) شروط الاستخدام</h2>
+<ol>
+  <li>التطبيق مجاني، والاستخدام شخصي.</li>
+  <li>المحتوى العلمي (القرآن، الحديث، السيرة، الأسئلة) متجمّع من مصادر منشورة. نص القرآن مكتوب بالرسم العثماني من غير أي تغيير. لو لقيت خطأ، بلّغنا عليه.</li>
+  <li>«المرشد» مساعد للفهم، ومش مصدر فتوى. المرجع دايمًا هو المصدر الأصلي.</li>
+  <li>النقاط والمسابقة للتحفيز، ومش شهادة أو تقييم معتمد.</li>
+  <li>الفيد: ممنوع السب أو الإساءة أو نشر ما يخالف الآداب. صاحب التطبيق يقدر يشيل أي منشور أو يوقف أي حساب يسيء الاستخدام.</li>
+  <li>التطبيق بيتقدّم «زي ما هو»، من غير ضمان إنه هيشتغل من غير انقطاع.</li>
+  <li>استخدامك للتطبيق معناه موافقتك على الشروط دي.</li>
+</ol>
+
+<h2><span class="dot"></span>٨) تغييرات على الصفحة</h2>
+<p>لو حصل تغيير، بنحدّث التاريخ اللي تحت، والتغيير بيسري من يوم النشر.</p>
+
+<a class="cta" href="https://wa.me/201098667070?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%D8%8C%20%D8%B9%D9%86%D8%AF%D9%8A%20%D8%B7%D9%84%D8%A8%20%D8%A8%D8%AE%D8%B5%D9%88%D8%B5%20%D8%AD%D8%B3%D8%A7%D8%A8%D9%8A%20%D9%81%D9%8A%20%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20%D8%AE%D8%B7%D8%A9%2090%20%D9%8A%D9%88%D9%85" rel="noopener">تواصل مع صاحب التطبيق على واتساب</a>
+
+<footer>
+  <div>آخر تحديث: ١١ ديسمبر ٢٠٢٦</div>
+  <div>للتواصل: واتساب <b>01098667070</b></div>
+  <a class="back" href="index.html">← رجوع للتطبيق</a>
+</footer>
+
+</div>
+</body>
+</html>
