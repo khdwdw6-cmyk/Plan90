@@ -5239,13 +5239,13 @@ var MQ=(function(){
       '<button type="button" data-mq="toggle" id="mqToggle" aria-label="تشغيل التلاوة" disabled><span id="mqGlyph" aria-hidden="true">▶</span></button></div>'+
         '<div class="mqDock" id="mqDock" role="toolbar" aria-label="تنقّل المصحف">'+
       '<button type="button" class="mqDockTab" id="mqDockTab" data-mq="dockTab" aria-label="إخفاء الشريط" aria-expanded="true" title="إخفاء الشريط"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>'+
-      '<button type="button" data-mq="prev" aria-label="الصفحة السابقة" title="السابقة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button>'+
+      '<button type="button" data-mq="prev" aria-label="الصفحة السابقة" title="السابقة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></button>'+
       '<button type="button" data-mq="mark" id="mqDockMark" aria-pressed="false" aria-label="علامة على الصفحة" title="علامة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v17l-6-4-6 4z"/></svg></button>'+
       '<button type="button" data-mq="share" aria-label="مشاركة الصفحة" title="مشاركة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L8 8m4-4 4 4"/><path d="M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/></svg></button>'+
       '<button type="button" data-mq="toggle" id="mqDockPlay" class="mqDockPlay" aria-label="تشغيل التلاوة" title="تلاوة"><span id="mqDockGlyph" aria-hidden="true">▶</span></button>'+
       '<button type="button" data-mq="browse" class="mqDockPage" aria-label="اذهب لصفحة أو سورة أو جزء" title="اذهب لصفحة"><b id="mqDockPage">١</b><small>صفحة</small></button>'+
       '<button type="button" data-mq="read" id="mqDockRead" aria-pressed="false" aria-label="قرأت الصفحة" title="قرأت"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4 10-10"/></svg></button>'+
-      '<button type="button" data-mq="next" aria-label="الصفحة التالية" title="التالية"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></button>'+
+      '<button type="button" data-mq="next" aria-label="الصفحة التالية" title="التالية"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button>'+
     '</div>'+
 '<div class="mqStatus" id="mqStatus" aria-live="polite"></div>'+
     '<div class="mqOverlay" id="mqOverlay" hidden><div class="mqSheet" role="dialog" aria-modal="true" aria-labelledby="mqSheetTitle"><div class="mqSheetHead"><strong id="mqSheetTitle"></strong><button data-mq="close" aria-label="إغلاق">✕</button></div><div id="mqBody"></div></div></div></section>';}
@@ -5556,14 +5556,14 @@ var MQ=(function(){
     function tf(el,v,anim){if(!el)return;el.style.transition=anim?'transform .18s ease-out':'none';el.style.transform='translate3d('+v+'px,0,0)';}
     function end(){
       if(!active||busy){active=false;return;}active=false;
-      var dir=dx<-TH?1:(dx>TH?-1:0);
+      var dir=dx>TH?1:(dx<-TH?-1:0);
       if(!dir||(dir>0&&page>=total)||(dir<0&&page<=1)){tf(fit,0,true);return;}
       busy=true;var w=host.clientWidth||360;
-      tf(fit,dir>0?-w:w,true);
+      tf(fit,dir>0?w:-w,true);
       setTimeout(function(){
         step(dir);
         var nf=q('mqFit');
-        if(nf){nf.style.transition='none';nf.style.transform='translate3d('+(dir>0?w:-w)+'px,0,0)';
+        if(nf){nf.style.transition='none';nf.style.transform='translate3d('+(dir>0?-w:w)+'px,0,0)';
           requestAnimationFrame(function(){requestAnimationFrame(function(){nf.style.transition='transform .22s cubic-bezier(.2,.8,.3,1)';nf.style.transform='translate3d(0,0,0)';});});}
         setTimeout(function(){busy=false;if(nf){nf.style.transition='';nf.style.transform='';}},280);
       },170);
@@ -5573,7 +5573,7 @@ var MQ=(function(){
       if(!active||busy||e.touches.length!==1)return;
       var t=e.touches[0];dx=t.clientX-x0;var dy=t.clientY-y0;
       if(Math.abs(dy)>Math.abs(dx)&&Math.abs(dy)>12){active=false;tf(fit,0,true);return;}
-      if(Math.abs(dx)>6){try{e.preventDefault();}catch(_){}var edge=(dx<0&&page>=total)||(dx>0&&page<=1);tf(fit,edge?dx*0.25:dx,false);}
+      if(Math.abs(dx)>6){try{e.preventDefault();}catch(_){}var edge=(dx>0&&page>=total)||(dx<0&&page<=1);tf(fit,edge?dx*0.25:dx,false);}
     },{passive:false});
     host.addEventListener('touchend',end,{passive:true});
     host.addEventListener('touchcancel',function(){active=false;tf(q('mqFit'),0,true);},{passive:true});
