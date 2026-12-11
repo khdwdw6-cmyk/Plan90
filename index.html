@@ -9953,9 +9953,17 @@ var P90_MC = 0;
       }).join('') + '</div>';
     }
     var pts = qzDayPoints(d);
-    h += '<div class="qz-hero"><div class="tx"><b>يوم ' + ar(d) + ' من ' + ar(90) + '</b><small>١٠ أسئلة · كل سؤال ١٠ نقط</small>' +
-      '<div class="qz-bar"><i style="width:' + Math.min(100, pts) + '%"></i></div></div>' +
-      '<span class="chip gold">' + ar(pts) + ' من ' + ar(100) + '</span></div>';
+    if (isLg) {
+      var tt = (QZ.st && QZ.st.total) || {};
+      var ansAll = tt.answered || 0, ptsAll = tt.points || 0;
+      h += '<div class="qz-hero"><div class="tx"><b>جاوبت ' + ar(ansAll) + ' من ' + ar(900) + '</b><small>بنك الأساطير · ١٠ نقاط للسؤال</small>' +
+        '<div class="qz-bar"><i style="width:' + Math.min(100, Math.round(ansAll / 900 * 100)) + '%"></i></div></div>' +
+        '<span class="chip gold">' + (ptsAll ? ar(ptsAll) + ' نقطة' : 'لسه') + '</span></div>';
+    } else {
+      h += '<div class="qz-hero"><div class="tx"><b>يوم ' + ar(d) + ' من ' + ar(90) + '</b><small>١٠ أسئلة · كل سؤال ١٠ نقط</small>' +
+        '<div class="qz-bar"><i style="width:' + Math.min(100, pts) + '%"></i></div></div>' +
+        '<span class="chip gold">' + ar(pts) + ' من ' + ar(100) + '</span></div>';
+    }
     var late = d !== QZ.st.today;
     h += '<div class="qz-warn">' + (isLg ? 'الأساطير تحدّي إضافي — كل الأسئلة مفتوحة ومش واجب يومي.<br>' : (late ? 'ده يوم فات: مسموح ترجع له في أول ٥ أيام من الخطة بس. بعد كده اليوم اللي يعدّي مش بيتفتح تاني.<br>' : '')) +
       'أول ما تفتح سؤال بيتحسب عليك. لو خرجت منه قبل ما تجاوب (قفلت الصفحة، فتحت تطبيق تاني، رجعت) بيروح عليك ومتقدرش ترجع له. من غير تايمر، خد وقتك.</div>';
