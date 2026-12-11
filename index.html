@@ -10806,8 +10806,16 @@ var P90_MC = 0;
 })();
 </script>
 <script>if ('serviceWorker' in navigator) {
+  var __swReloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    // نسخة جديدة أخدت التحكم: نعيد التحميل مرة واحدة عشان الصفحة تبقى النسخة الجديدة
+    if (__swReloaded) return;
+    if (!navigator.serviceWorker.controller) return;
+    __swReloaded = true;
+    try { location.reload(); } catch (e) { }
+  });
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('./sw.js', { scope: './' }).then(function (reg) {
+    navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).then(function (reg) {
       try { reg.update().catch(function () { }); } catch (e) { }
     }).catch(function () { });
   });
