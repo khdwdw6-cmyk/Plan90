@@ -10040,6 +10040,21 @@ var P90_MC = 0;
     var btn = document.getElementById('nt-send');
     if (btn) { btn.disabled = true; }
     say('بيبعت…');
+    if (ADM.aud === 'some') {
+      // موجّه: بيتحفظ جوه التطبيق للناس المختارين بس، ومفيش بث للكل
+      Sync.rpc('admin_notice', { p_pin: ADM.pin, p_title: t, p_body: b, p_url: u || null, p_students: picked })
+        .then(function (r) {
+          if (btn) btn.disabled = false;
+          if (r && r.status === 'ok') {
+            say('اتحفظ لـ' + ar(r.count || picked.length) + ' طالب. هيشوفوه في الإشعارات جوه التطبيق — إشعار الموبايل (push) لسه بيتبعت للكل بس.');
+            if (ti) ti.value = ''; if (bo) bo.value = '';
+          } else if (r && r.status === 'bad_pin') { say('الباسورد مش مقبول. اقفل اللوحة وادخل تاني.'); }
+          else if (r && r.status === 'empty') { say('اكتب العنوان والنص الأول.'); }
+          else { say('الإرسال ماحصلش. جرّب تاني.'); }
+        })
+        .catch(function () { if (btn) btn.disabled = false; say('مش قادر أوصل للسيرفر.'); });
+      return;
+    }
     fetch(cfg.url.replace(/\/+$/, '') + '/functions/v1/notify', {
       method: 'POST',
       headers: { 'apikey': cfg.key, 'Authorization': 'Bearer ' + cfg.key, 'Content-Type': 'application/json' },
