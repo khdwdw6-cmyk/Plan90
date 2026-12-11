@@ -4618,9 +4618,23 @@ var PrayerCalc = (function () {
   }
 
   var PASSIVE = { break: 1, break_asr: 1, break_dhuhr: 1, rest1: 1, rest2: 1, rest_nosocial: 1, rest_maghrib: 1, rest_isha: 1, rest_after_fajr: 1, lunch: 1, iftar: 1, family: 1 };
+  /* الراحات المتلزقة في بعض بتتجمع في راحة واحدة بدل تلاتة ورا بعض */
+  var REST_K = { break: 1, break_asr: 1, break_dhuhr: 1, rest1: 1, rest2: 1, rest_nosocial: 1, rest_maghrib: 1, rest_isha: 1, rest_after_fajr: 1, lunch: 1 };
   function finish(list) {
     for (var i = 0; i < list.length; i++) if (PASSIVE[list[i].k]) list[i].act = false;
-    return list;
+    var out = [];
+    for (var j = 0; j < list.length; j++) {
+      var b = list[j], pv = out[out.length - 1];
+      if (pv && REST_K[b.k] && REST_K[pv.k] && pv.e != null && b.s != null && Math.abs(b.s - pv.e) < 1) {
+        var endB = (b.e == null ? b.s : b.e);
+        pv.e = Math.max(pv.e, endB);
+        if (/غدا|فطار/.test(pv.label) || /غدا|فطار/.test(b.label)) pv.label = 'غدا وراحة';
+        else pv.label = 'راحة';
+        continue;
+      }
+      out.push(b);
+    }
+    return out;
   }
 
   var api = { build: build, T: T };
@@ -6129,7 +6143,7 @@ var MQ=(function(){
       var ic = b.k === 'sleep' ? I.moon : I.dot;
       return '<div class="task marker"' + (b._t ? ' data-tok="' + b._t + '" data-seg="' + b._g + '" data-day="' + s + '"' : '') + '>' +
         '<span class="pray">' + ic + '</span><div class="body"><div class="t">' + b.label + '</div></div>' +
-        '<span class="s">' + fmt(b.s) + '</span></div>';
+        '<span class="s">' + fmt(b.s) + (b.e != null && b.e > b.s ? ' – ' + fmt(b.e) : '') + '</span></div>';
     }
     var range = b.sub ? 'جلسة مراجعة قبل الامتحان' : (b.e ? fmt(b.s) + ' – ' + fmt(b.e) : fmt(b.s));
     var grip = b._t ? '<span class="grip" data-grip="1">' + GRIP_ICO + '</span>' : '';
