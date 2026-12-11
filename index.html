@@ -65,8 +65,8 @@ window.SUPABASE_ANON_KEY = "sb_publishable_K19GMDtRxvR3t2-plXvxiA_LiaofYtO";
   --ok:#0F7A5F; --radius:20px;
   --shadow:0 1px 2px rgba(0,0,0,.20),0 18px 40px -22px rgba(0,0,0,.62);
   --glass:blur(16px) saturate(150%);
-  --font-body:'PlexArabic',-apple-system,'Segoe UI',Roboto,system-ui,sans-serif;
-  --font-display:'Amiri','PlexArabic',system-ui,sans-serif;
+  --font-body:'PlexArabic',-apple-system,'Segoe UI',Roboto,system-ui,'Noto Color Emoji','Noto Emoji','Apple Color Emoji','Segoe UI Emoji',sans-serif;
+  --font-display:'Amiri','PlexArabic',system-ui,'Noto Color Emoji','Noto Emoji','Apple Color Emoji','Segoe UI Emoji',sans-serif;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
@@ -6171,10 +6171,13 @@ var MQ=(function(){
   function nbTime(iso) {
     try { return relTime(iso); } catch (e) { return ''; }
   }
+  function noEmoji(t) {
+    return String(t == null ? '' : t).replace(/[\u{1F000}-\u{1FAFF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\uFE0F\u200D]/gu, '').replace(/\s+/g, ' ').trim();
+  }
   function nbItem(n) {
     return '<button class="nb-item" data-nburl="' + esc(n.url || '') + '">' +
       '<span class="nb-ic">' + BELL_ICON + '</span>' +
-      '<span class="tx"><b>' + esc(n.title) + '</b><small>' + esc(n.body) + '</small><em>' + esc(nbTime(n.created_at)) + '</em></span>' +
+      '<span class="tx"><b>' + esc(noEmoji(n.title)) + '</b><small>' + esc(noEmoji(n.body)) + '</small><em>' + esc(nbTime(n.created_at)) + '</em></span>' +
       '</button>';
   }
   function inboxView() {
