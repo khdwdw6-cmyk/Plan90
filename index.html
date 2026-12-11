@@ -10001,8 +10001,28 @@ var P90_MC = 0;
   function qzQMeta(q) {
     return '<div class="qz-meta"><span>يوم ' + ar(q.day) + ' · سؤال ' + ar(q.pos) + ' من ' + ar(10) + '</span><span class="chip">' + esc(q.field) + '</span></div>';
   }
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-opt]') : null;
+    if (!t || QZ.busy) return;
+    e.preventDefault();
+    QZ.ans = t.getAttribute('data-opt') || '';
+    if (QZ.ans) qzConfirm();
+  }, true);
+  function qzOptsHTML(q) {
+    return '<div class="qz-opts">' + q.options.map(function (o, i) {
+      return '<button class="qz-opt" type="button" data-opt="' + esc(o) + '"><i>' + ar(i + 1) + '</i><span>' + esc(o) + '</span></button>';
+    }).join('') + '</div>' +
+      '<div class="fd-err" id="qz-err">' + esc(QZ.err) + '</div>' +
+      '<button class="qz-skip" data-qz="skip">مش هجاوب (السؤال هيروح)</button>';
+  }
   function qzQuestionHTML() {
     var q = QZ.q; if (!q) return '';
+    if (q.options && q.options.length >= 2) {
+      return '<div class="sec" style="padding-top:18px"></div><div class="qz-card focus">' + qzQMeta(q) +
+        '<p class="qz-q">' + esc(q.prompt) + '</p>' + (q.hint ? '<div class="fd-hint" style="margin:-6px 0 12px">' + esc(q.hint) + '</div>' : '') +
+        qzOptsHTML(q) + '</div>' +
+        '<div class="qz-warn">اختار إجابة واحدة. أول ما تدوس عليها بتتحسب ومش هتقدر تغيّرها.</div>';
+    }
     return '<div class="sec" style="padding-top:18px"></div><div class="qz-card focus">' + qzQMeta(q) +
       '<p class="qz-q">' + esc(q.prompt) + '</p>' + (q.hint ? '<div class="fd-hint" style="margin:-6px 0 12px">' + esc(q.hint) + '</div>' : '') +
       '<textarea class="qz-ta" id="qz-ans" maxlength="500" rows="4" placeholder="اكتب إجابتك هنا…" autocomplete="off" autocapitalize="off" spellcheck="false"' + (QZ.busy ? ' readonly' : '') + '>' + esc(QZ.ans) + '</textarea>' +
