@@ -7338,11 +7338,11 @@ var MQ=(function(){
   function rsave() { try { localStorage.setItem(RKEY, JSON.stringify(RM)); } catch (e) {} }
 
   var NTF_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 10-12 0c0 5-2 6.5-2 6.5h16S18 13 18 8"/><path d="M10.3 20a2 2 0 003.4 0"/></svg>';
-  var ZK_REM = [['pm', 'أذكار الصباح', 'adhkar_pm'], ['ev', 'أذكار المساء', 'adhkar_ev'], ['sleep', 'أذكار النوم', 'adhkar_sleep'], ['qd', 'سؤال اليوم', 'question_daily'], ['hd', 'حديث اليوم', 'hadith_daily', 1230], ['qz', 'أسئلة اليوم', 'quiz_daily', 5]];
+  var ZK_REM = [['pm', 'أذكار الصباح', 'adhkar_pm'], ['ev', 'أذكار المساء', 'adhkar_ev'], ['sleep', 'أذكار النوم', 'adhkar_sleep'], ['qd', 'سؤال اليوم', 'question_daily'], ['hd', 'حديث اليوم', 'hadith_daily', 900], ['qz', 'أسئلة اليوم', 'quiz_daily', 5]];
   /* ===== إشعارات السيرفر: مفاتيح + مواعيد لكل مشترك (Supabase push_prefs) ===== */
   var P90_KINDS = [
     { k: 'quiz',           label: 'أسئلة اليوم',  def: '09:00', time: true,  sub: '' },
-    { k: 'hadith',         label: 'حديث اليوم',   def: '14:00', time: true,  sub: '' },
+    { k: 'hadith',         label: 'حديث اليوم',   def: '15:00', time: true,  sub: '' },
     { k: 'exercise',       label: 'تمرين اليوم',  def: '20:00', time: true,  sub: '' },
     { k: 'adhkar_fajr',    label: 'أذكار الصباح', time: false, sub: 'بعد الفجر بـ٢٥ دقيقة' },
     { k: 'adhkar_maghrib', label: 'أذكار المساء', time: false, sub: 'بعد المغرب بـ٢٥ دقيقة' }
