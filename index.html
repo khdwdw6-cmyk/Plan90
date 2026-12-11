@@ -8099,8 +8099,8 @@ var P90_MC = 0;
 
   function qLegendsRow(s) {
     if (s !== todayISO() || !inPlan(s)) return '';
-    return '<a class="mqlink" href="#legends" data-legends="1"><span class="ic">' + I.trophy + '</span>' +
-      '<span class="tx"><b>أسئلة الأساطير</b>اليوم ' + ar(dayNum(s)) + ' · ١٠ أسئلة</span>' +
+    return '<a class="mqlink" href="#today" data-today="1"><span class="ic">' + I.trophy + '</span>' +
+      '<span class="tx"><b>أسئلة اليوم</b>اليوم ' + ar(dayNum(s)) + ' · ١٠ أسئلة</span>' +
       '<span class="go">افتح ←</span></a>';
   }
   function qLinkRow(s) {
@@ -8791,19 +8791,26 @@ var P90_MC = 0;
     if (hh === 'motivation') return null;
     return null;
   }
-  function openLegends() {
-    S.inbox = false; S.admin = false; S.tab = 'feed'; FD.sub = 'quiz';
+  function openQuizSub(sub) {
+    S.inbox = false; S.admin = false; S.tab = 'feed'; FD.sub = sub;
+    QZ.bank = sub === 'quiz' ? 'legends' : 'daily';
+    QZ.screen = 'day'; QZ.st = null; QZ.dayData = null;
     try { location.hash = ''; } catch (e) {}
     render(); window.scrollTo(0, 0);
   }
+  function openLegends() { openQuizSub('quiz'); }
+  function openToday() { openQuizSub('today'); }
   window.__p90openLegends = openLegends;
+  window.__p90openToday = openToday;
   document.addEventListener('click', function (e) {
-    var t = e.target && e.target.closest ? e.target.closest('[data-legends]') : null;
-    if (!t) return;
-    e.preventDefault(); openLegends();
+    var t = e.target && e.target.closest ? e.target.closest('[data-today]') : null;
+    if (t) { e.preventDefault(); openToday(); return; }
+    var g = e.target && e.target.closest ? e.target.closest('[data-legends]') : null;
+    if (g) { e.preventDefault(); openLegends(); }
   }, true);
   function applyHash() {
     if ((location.hash || '') === '#legends') { openLegends(); return true; }
+    if ((location.hash || '') === '#today') { openToday(); return true; }
     var s = hashDay();
     var wantMot = (location.hash || '') === '#motivation';
     if (!s && !wantMot) return false;
@@ -9358,7 +9365,7 @@ var P90_MC = 0;
       '<div id="fd-list"></div><div id="fd-foot"></div>';
   }
   function fdTabsHTML() {
-    var T = [['feed', 'الفيد'], ['quiz', 'الأساطير'], ['prog', 'نقطي']];
+    var T = [['feed', 'الفيد'], ['today', 'أسئلة اليوم'], ['quiz', 'الأساطير'], ['prog', 'نقطي']];
     return '<div class="fd-tabs">' + T.map(function (t) {
       return '<button data-fd="sub" data-s="' + t[0] + '" aria-selected="' + (FD.sub === t[0]) + '">' + t[1] + '</button>';
     }).join('') + '</div>';
@@ -9382,7 +9389,7 @@ var P90_MC = 0;
     }
     return '<div class="sec" style="padding-top:10px"><div class="sec-head"><h2>المجتمع</h2>' +
       (FD.sub === 'feed' ? '<button class="meta" data-fd="refresh" style="color:var(--emerald)">تحديث</button>' : '') + '</div></div>' +
-      fdTabsHTML() + (FD.sub === 'feed' ? fdFeedBody() : FD.sub === 'quiz' ? qzDayHTML() : qzProgHTML());
+      fdTabsHTML() + (FD.sub === 'feed' ? fdFeedBody() : (FD.sub === 'today' || FD.sub === 'quiz') ? qzDayHTML() : qzProgHTML());
   }
   function fdChrome() {
     var hide = fdReady() && QZ.screen === 'q';
@@ -9713,7 +9720,7 @@ var P90_MC = 0;
   view.addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('[data-fd]') : null; if (!b || S.tab !== 'feed') return;
     var a = b.getAttribute('data-fd'), id = b.getAttribute('data-id');
-    if (a === 'sub') { FD.sub = b.getAttribute('data-s'); QZ.screen = 'day'; QZ.stFail = false; QZ.dayFail = null; fdPaint(); window.scrollTo(0, 0); }
+    if (a === 'sub') { FD.sub = b.getAttribute('data-s'); QZ.bank = FD.sub === 'quiz' ? 'legends' : 'daily'; QZ.screen = 'day'; QZ.stFail = false; QZ.dayFail = null; QZ.st = null; QZ.dayData = null; QZ.board = null; fdPaint(); window.scrollTo(0, 0); }
     else if (a === 'refresh') { QZ.stFail = false; QZ.dayFail = null; FD.at = Date.now(); fdLoad(false); qzLoadTop(true); }
     else if (a === 'more') fdLoad(true);
     else if (a === 'react') fdReact(b);
@@ -9785,14 +9792,14 @@ var P90_MC = 0;
     return '<div class="lgh2">' +
       '<svg class="lgh-engr" viewBox="0 0 300 150" preserveAspectRatio="none">' + engr + '</svg>' +
       '<div class="lgh-top"><span class="lgh-med">' + P90_MEDAL(5, 62) + '</span>' +
-        '<div class="lgh-tx"><b>أسئلة الأساطير</b><span>٩٠ يوم × ١٠ أسئلة · سؤال من كل مجال</span></div></div>' +
+        '<div class="lgh-tx"><b>' + (QZ.bank === 'legends' ? 'أسئلة الأساطير' : 'أسئلة اليوم') + '</b><span>' + (QZ.bank === 'legends' ? 'بنك الأسئلة الصعب · ٩٠٠ سؤال' : '١٠ أسئلة كل يوم · سؤال من كل مجال') + '</span></div></div>' +
       '<div class="lgh-rule"></div>' +
       '<div class="lgh-stats">' +
-        '<div class="st"><b>' + ar((QZ.st && QZ.st.today) || 0) + '</b><span>يوم النهاردة</span></div>' +
-        '<div class="st"><b>' + (pts ? ar(pts) : 'لسه') + '</b><span>نقطك النهاردة</span></div>' +
-        '<div class="st"><b>' + (tot ? ar(tot) : 'لسه') + '</b><span>مجموعك</span></div>' +
+        '<div class="st"><b>' + (QZ.bank === 'legends' ? ar(900) : ar((QZ.st && QZ.st.today) || 0)) + '</b><span>' + (QZ.bank === 'legends' ? 'سؤال متاح' : 'يوم النهاردة') + '</span></div>' +
+        '<div class="st"><b>' + (pts ? ar(pts) : 'لسه') + '</b><span>' + (QZ.bank === 'legends' ? 'نقطك في اليوم ده' : 'نقطك النهاردة') + '</span></div>' +
+        '<div class="st"><b>' + (tot ? ar(tot) : 'لسه') + '</b><span>' + (QZ.bank === 'legends' ? 'مجموعك في الأساطير' : 'مجموعك') + '</span></div>' +
       '</div></div>' +
-      '<button class="lgh-link" data-lgb="open"><span class="ico">' + I.trophy + '</span> متصدّرون الأساطير <span class="ch">‹</span></button>';
+      (QZ.bank === 'legends' ? '<button class="lgh-link" data-lgb="open"><span class="ico">' + I.trophy + '</span> متصدّرون الأساطير <span class="ch">‹</span></button>' : '');
   }
   function qzLoadBoard(force) {
     if (!db.token) return;
@@ -9842,7 +9849,7 @@ var P90_MC = 0;
   function qzLoadTop(force) {
     qzLoadPlan(force);
     if (!fdReady() || (QZ.top && !force && Date.now() - (QZ.topAt || 0) < 60000)) return;
-    qzRpc('quiz_top3').then(function (r) {
+    qzRpc('quiz_top3_legends').then(function (r) {
       QZ.top = r.status === 'ok' ? (r.top || []) : []; QZ.topAt = Date.now();
       var el = document.getElementById('qz-board-slot'); if (el) el.innerHTML = qzBoardInner();
     }).catch(function () { QZ.top = []; var el = document.getElementById('qz-board-slot'); if (el) el.innerHTML = qzBoardInner(); });
@@ -9850,6 +9857,7 @@ var P90_MC = 0;
   /* كروت المتصدّرين — كارت للنهاردة (نقاط أسئلة اليوم) وكارت للخطة كاملة (تراكمي).
      الاسم المسجّل بس؛ الاستعلام مش بيرجّع تليفون ولا إيميل. */
   var qzRk = { at: 0, data: null };
+  if (!QZ.bank) QZ.bank = 'daily';
   function qzCard(title, rows) {
     var h = '<div class="qz-board"><h3>' + I.trophy + esc(title) + '</h3>';
     if (rows === null) return h + '<div class="fd-sk"></div></div>';
@@ -9895,7 +9903,7 @@ var P90_MC = 0;
   }
 
   function qzLoadState(cb) {
-    qzRpc('quiz_state').then(function (r) {
+    qzRpc('quiz_state', { p_bank: QZ.bank }).then(function (r) {
       if (r.status === 'ok') { QZ.st = r; if (QZ.day === null || !qzDayOk(QZ.day)) QZ.day = r.today >= 1 ? Math.min(r.today, 90) : null; }
       cb && cb(r.status === 'ok');
     }).catch(function () { cb && cb(false); });
@@ -9905,7 +9913,7 @@ var P90_MC = 0;
     return QZ.st.days.some(function (x) { return x.day === d && x.playable; });
   }
   function qzLoadDay(d, cb) {
-    qzRpc('quiz_day', { p_day: d }).then(function (r) {
+    qzRpc('quiz_day', { p_day: d, p_bank: QZ.bank }).then(function (r) {
       QZ.dayData = r.status === 'ok' ? r : null; cb && cb();
     }).catch(function () { QZ.dayData = null; cb && cb(); });
   }
@@ -9935,7 +9943,11 @@ var P90_MC = 0;
     if (QZ.st.today > 90) return '<div class="fd-note">الخطة خلصت. تقدر تشوف نقطك من «نقطي».</div>';
     var d = QZ.day, h = qzLegHero();
     var days = QZ.st.days.filter(function (x) { return x.playable; });
-    if (days.length > 1) {
+    var isLg = QZ.bank === 'legends';
+    if (isLg) {
+      h += '<div class="qz-days"><button data-qz="day" data-d="' + Math.max(1, d - 1) + '" ' + (d <= 1 ? 'disabled' : '') + '>‹ السابق</button>' +
+        '<button data-qz="day" data-d="' + Math.min(90, d + 1) + '" ' + (d >= 90 ? 'disabled' : '') + '>التالي ›</button></div>';
+    } else if (days.length > 1) {
       h += '<div class="qz-days">' + days.slice().reverse().map(function (x) {
         return '<button data-qz="day" data-d="' + x.day + '" aria-selected="' + (x.day === d) + '">يوم ' + ar(x.day) + (x.day === QZ.st.today ? ' · النهاردة' : '') + '</button>';
       }).join('') + '</div>';
@@ -9945,7 +9957,7 @@ var P90_MC = 0;
       '<div class="qz-bar"><i style="width:' + Math.min(100, pts) + '%"></i></div></div>' +
       '<span class="chip gold">' + ar(pts) + ' من ' + ar(100) + '</span></div>';
     var late = d !== QZ.st.today;
-    h += '<div class="qz-warn">' + (late ? 'ده يوم فات: مسموح ترجع له في أول ٥ أيام من الخطة بس. بعد كده اليوم اللي يعدّي مش بيتفتح تاني.<br>' : '') +
+    h += '<div class="qz-warn">' + (isLg ? 'الأساطير تحدّي إضافي — كل الأسئلة مفتوحة ومش واجب يومي.<br>' : (late ? 'ده يوم فات: مسموح ترجع له في أول ٥ أيام من الخطة بس. بعد كده اليوم اللي يعدّي مش بيتفتح تاني.<br>' : '')) +
       'أول ما تفتح سؤال بيتحسب عليك. لو خرجت منه قبل ما تجاوب (قفلت الصفحة، فتحت تطبيق تاني، رجعت) بيروح عليك ومتقدرش ترجع له. من غير تايمر، خد وقتك.</div>';
     var qs = QZ.dayData && QZ.dayData.day === d ? QZ.dayData.questions : null;
     if (!qs) return h + '<div class="fd-sk"></div>';
