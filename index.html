@@ -8155,6 +8155,46 @@ var P90_MC = 0;
   } catch (e) {}
   function rsave() { try { localStorage.setItem(RKEY, JSON.stringify(RM)); } catch (e) {} }
 
+  function p90PushChannel(cb) {
+    try { if (window.Android && typeof window.Android.notify === 'function') { cb(true); return; } } catch (e) {}
+    try {
+      if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+        navigator.serviceWorker.ready.then(function (reg) {
+          if (!reg || !reg.pushManager) { cb(false); return; }
+          reg.pushManager.getSubscription().then(function (sub) { cb(!!sub); }).catch(function () { cb(false); });
+        }).catch(function () { cb(false); });
+        return;
+      }
+    } catch (e) {}
+    cb(false);
+  }
+  function p90SeenPush() {
+    if (!db.token || !Sync.on()) return;
+    var today = todayISO();
+    try { if (localStorage.getItem('plan90.pushseen') === today) return; } catch (e) {}
+    p90PushChannel(function (has) {
+      if (!has) return;
+      Sync.rpc('notices_seen_push', { p_token: db.token }).then(function (r) {
+        if (r && r.status === 'ok') {
+          try { localStorage.setItem('plan90.pushseen', today); } catch (e) {}
+          nbUnread();
+        }
+      }).catch(function () {});
+    });
+  }
+  var P90_KIND_OF = { hd: 'hadith', qz: 'quiz', pm: 'adhkar_fajr', ev: 'adhkar_maghrib' };
+  function p90PushKill(kind, done) {
+    if (!db.token || !Sync.on()) { done(false); return; }
+    var args = { p_token: db.token };
+    if (kind === '__motif') { args.p_title = 'سؤال النهاردة'; }
+    else if (kind) { args.p_kind = kind; }
+    else { done(false); return; }
+    try {
+      Sync.rpc('notice_has', args).then(function (r) {
+        done(r === true);
+      }).catch(function () { done(false); });
+    } catch (e) { done(false); }
+  }
   var NTF_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 10-12 0c0 5-2 6.5-2 6.5h16S18 13 18 8"/><path d="M10.3 20a2 2 0 003.4 0"/></svg>';
   var ZK_REM = [['pm', 'أذكار الصباح', 'adhkar_pm'], ['ev', 'أذكار المساء', 'adhkar_ev'], ['sleep', 'أذكار النوم', 'adhkar_sleep'], ['qd', 'سؤال اليوم', 'question_daily'], ['hd', 'حديث اليوم', 'hadith_daily', 900], ['qz', 'أسئلة اليوم', 'quiz_daily', 5]];
   /* ===== إشعارات السيرفر: مفاتيح + مواعيد لكل مشترك (Supabase push_prefs) ===== */
@@ -8465,8 +8505,13 @@ var P90_MC = 0;
       var fk = s + '|' + g;
       if (RM.fired[fk]) continue;
       if (now >= b.s && now <= b.s + 45) {
-        RM.fired[fk] = 1; dirty = true;
-        ntfShow(b.label, 'وقت ' + b.label + ' — افتح تبويب الأذكار في الخطة.', p90HashUrl('#adhkar'));
+        RM.fired[fk] = 1; dirty = true; rsave();
+        (function (lab, kd) {
+          p90PushKill(P90_KIND_OF[kd], function (has) {
+            if (has) return;
+            ntfShow(lab, 'وقت ' + lab + ' — افتح تبويب الأذكار في الخطة.', p90HashUrl('#adhkar'));
+          });
+        })(b.label, g);
       }
     }
     for (j = 0; j < ZK_REM.length; j++) {
@@ -8475,10 +8520,15 @@ var P90_MC = 0;
       var fkk = s + '|' + zf[0];
       if (RM.fired[fkk]) continue;
       if (now >= zf[3] && now <= zf[3] + 45) {
-        RM.fired[fkk] = 1; dirty = true;
-        ntfShow(zf[1], 'وقت ' + zf[1] + (zf[0] === 'qz'
-          ? ' — افتح تاب المجتمع ← أسئلة اليوم في الخطة.'
-          : ' — افتح تاب الأحاديث في الخطة.'), p90HashUrl(zf[0] === 'qz' ? '#quiz' : '#hadith'));
+        RM.fired[fkk] = 1; dirty = true; rsave();
+        (function (nm, kd) {
+          p90PushKill(P90_KIND_OF[kd], function (has) {
+            if (has) return;
+            ntfShow(nm, 'وقت ' + nm + (kd === 'qz'
+              ? ' — افتح تاب المجتمع ← أسئلة اليوم في الخطة.'
+              : ' — افتح تاب الأحاديث في الخطة.'), p90HashUrl(kd === 'qz' ? '#quiz' : '#hadith'));
+          });
+        })(zf[1], zf[0]);
       }
     }
     var qk = s + '|q';
@@ -8486,8 +8536,11 @@ var P90_MC = 0;
       var tm = hm2min(notifTimeFor(s));
       if (tm != null && now >= tm && now <= tm + 45) {
         var q = qOf(todayQ());
-        RM.fired[qk] = 1; dirty = true;
-        ntfShow('سؤال النهاردة · اليوم ' + ar(dayNum(todayQ())), q ? q.q : 'افتح الخطة', p90HashUrl('#motivation'));
+        RM.fired[qk] = 1; dirty = true; rsave();
+        p90PushKill('__motif', function (has) {
+          if (has) return;
+          ntfShow('سؤال النهاردة · اليوم ' + ar(dayNum(todayQ())), q ? q.q : 'افتح الخطة', p90HashUrl('#motivation'));
+        });
       }
     }
     if (dirty) rsave();
@@ -10591,6 +10644,7 @@ var P90_MC = 0;
 
   render();
   setTimeout(pushEnsure, 1200);
+  setTimeout(p90SeenPush, 2200);
 
   Sync.attach({ get: function () { return db; }, save: save, render: render });
   if (Sync.on() && db.student && db.token) {
