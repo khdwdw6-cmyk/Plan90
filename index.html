@@ -7557,6 +7557,7 @@ var P90_MC = 0;
   }
 
   function bindAdmin() {
+    ntBindPicker();
     var _nts = document.getElementById('nt-send');
     if (_nts) _nts.addEventListener('click', function () { ntSend(); });
     var b = document.getElementById('adm-back');
@@ -10032,6 +10033,8 @@ var P90_MC = 0;
     var u = (uu && uu.value || '').trim();
     function say(m) { if (res) res.textContent = m; }
     if (!t || !b) { say('اكتب العنوان والنص الأول.'); return; }
+    var picked = ntPickIds();
+    if (ADM.aud === 'some' && !picked.length) { say('اختار طالب واحد على الأقل.'); return; }
     var cfg = Sync.cfg();
     if (!Sync.on() || !cfg || !cfg.url) { say('الإعدادات مش متظبطة.'); return; }
     var btn = document.getElementById('nt-send');
@@ -10040,7 +10043,8 @@ var P90_MC = 0;
     fetch(cfg.url.replace(/\/+$/, '') + '/functions/v1/notify', {
       method: 'POST',
       headers: { 'apikey': cfg.key, 'Authorization': 'Bearer ' + cfg.key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pin: ADM.pin, title: t, body: b, url: u || null })
+      body: JSON.stringify({ pin: ADM.pin, title: t, body: b, url: u || null,
+        students: ADM.aud === 'some' ? picked : null })
     }).then(function (r) {
       if (!r.ok) { if (btn) btn.disabled = false; say('الإرسال ماحصلش (' + r.status + ').'); return null; }
       return r.json();
@@ -10068,15 +10072,103 @@ var P90_MC = 0;
     });
   }
 
+  function ntPickIds() {
+    var k = Object.keys(ADM.pick || {}), out = [], i;
+    for (i = 0; i < k.length; i++) if (ADM.pick[k[i]]) out.push(k[i]);
+    return out;
+  }
+  function ntRowsHTML() {
+    var rows = ADM.rows || [], q = (ADM.ntq || '').trim().toLowerCase();
+    var list = rows.filter(function (s2) {
+      if (!q) return true;
+      return String(s2.name || '').toLowerCase().indexOf(q) >= 0 || String(s2.phone || '').toLowerCase().indexOf(q) >= 0;
+    });
+    if (!rows.length) return '<div class="nt-empty">مفيش طلبة مسجلين لسه.</div>';
+    if (!list.length) return '<div class="nt-empty">مفيش حد بالاسم ده.</div>';
+    return list.map(function (s2) {
+      var on = !!ADM.pick[s2.id];
+      return '<div class="nt-row" data-ntpick="' + esc(s2.id) + '" aria-selected="' + on + '">' +
+        '<span class="nt-box">' + (on ? '✓' : '') + '</span>' +
+        '<span class="nm">' + esc(s2.name || 'بدون اسم') + '</span>' +
+        '<span class="ph">' + esc(s2.phone || '') + '</span></div>';
+    }).join('');
+  }
+  function ntPickHTML() {
+    ADM.aud = ADM.aud || 'all';
+    ADM.pick = ADM.pick || {};
+    var h = '<div class="nt-aud">' +
+      '<button data-ntaud="all" aria-selected="' + (ADM.aud === 'all') + '">لكل الطلبة</button>' +
+      '<button data-ntaud="some" aria-selected="' + (ADM.aud === 'some') + '">ناس معيّنين</button></div>';
+    if (ADM.aud !== 'some') return h;
+    var n = ntPickIds().length;
+    h += '<input class="nt-q" id="nt-q" type="text" placeholder="دوّر بالاسم أو الرقم" value="' + esc(ADM.ntq || '') + '">' +
+      '<div class="nt-list" id="nt-list">' + ntRowsHTML() + '</div>' +
+      '<div class="nt-foot"><span id="nt-count">' + (n ? (ar(n) + ' محدد') : 'محدش محدد') + '</span>' +
+      '<span class="sp"></span>' +
+      '<button data-ntbulk="all">حدد الكل</button><button data-ntbulk="none">شيل الكل</button></div>';
+    return h;
+  }
+  function ntSendLabel() {
+    var n = ntPickIds().length;
+    return (ADM.aud === 'some') ? ('ابعت لـ ' + ar(n)) : 'ابعت للكل';
+  }
+  function ntRefresh() {
+    var wrap = document.getElementById('nt-audwrap');
+    if (wrap) { wrap.innerHTML = ntPickHTML(); }
+    var btn = document.getElementById('nt-send');
+    if (btn) { btn.textContent = ntSendLabel(); btn.disabled = (ADM.aud === 'some' && !ntPickIds().length); }
+    var badge = document.getElementById('nt-badge');
+    if (badge) badge.textContent = (ADM.aud === 'some') ? (ntPickIds().length ? (ar(ntPickIds().length) + ' طالب') : 'محدش محدد') : 'لكل الطلبة';
+  }
+  function ntBindPicker() {
+    var wrap = document.getElementById('nt-audwrap');
+    if (!wrap || wrap.dataset.bound) return;
+    wrap.dataset.bound = '1';
+    wrap.addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      var a = t.closest('[data-ntaud]');
+      if (a) { ADM.aud = a.getAttribute('data-ntaud'); ntRefresh(); return; }
+      var r = t.closest('[data-ntpick]');
+      if (r) {
+        var id = r.getAttribute('data-ntpick');
+        ADM.pick[id] = !ADM.pick[id];
+        r.setAttribute('aria-selected', !!ADM.pick[id]);
+        var bx = r.querySelector('.nt-box'); if (bx) bx.textContent = ADM.pick[id] ? '✓' : '';
+        var n = ntPickIds().length, c = document.getElementById('nt-count');
+        if (c) c.textContent = n ? (ar(n) + ' محدد') : 'محدش محدد';
+        var btn = document.getElementById('nt-send');
+        if (btn) { btn.textContent = ntSendLabel(); btn.disabled = !n; }
+        var badge = document.getElementById('nt-badge');
+        if (badge) badge.textContent = n ? (ar(n) + ' طالب') : 'محدش محدد';
+        return;
+      }
+      var b = t.closest('[data-ntbulk]');
+      if (b) {
+        if (b.getAttribute('data-ntbulk') === 'all') { (ADM.rows || []).forEach(function (s2) { ADM.pick[s2.id] = true; }); }
+        else { ADM.pick = {}; }
+        ntRefresh();
+      }
+    });
+    wrap.addEventListener('input', function (e) {
+      if (!e.target || e.target.id !== 'nt-q') return;
+      ADM.ntq = e.target.value;
+      var l = document.getElementById('nt-list');
+      if (l) l.innerHTML = ntRowsHTML();
+    });
+  }
   function admComposer() {
+    ADM.aud = ADM.aud || 'all';
+    ADM.pick = ADM.pick || {};
     return '<div class="sec" style="padding-top:10px"><div class="sec-head"><h2>ابعت إشعار</h2>' +
-      '<span class="admin-badge">لكل الطلبة</span></div>' +
+      '<span class="admin-badge" id="nt-badge">' + (ADM.aud === 'some' ? (ntPickIds().length ? (ar(ntPickIds().length) + ' طالب') : 'محدش محدد') : 'لكل الطلبة') + '</span></div>' +
+      '<div id="nt-audwrap">' + ntPickHTML() + '</div>' +
       '<div class="field"><label>العنوان</label><input id="nt-title" type="text" maxlength="80" placeholder="مثال: درس النهاردة"></div>' +
       '<div class="field"><label>النص</label><textarea id="nt-body" rows="3" maxlength="300" placeholder="اكتب نص الإشعار" ' +
       'style="width:100%;font-family:inherit;font-size:14px;line-height:1.7;padding:12px 14px;border-radius:14px;' +
       'border:1px solid rgba(12,65,55,.18);background:rgba(255,255,255,.55);color:inherit;resize:vertical"></textarea></div>' +
       '<div class="field"><label>لينك جوّه الموقع (اختياري)</label><input id="nt-url" type="text" maxlength="40" placeholder="\u200E#quiz أو \u200E#adhkar"></div>' +
-      '<button class="btn" id="nt-send">ابعت للكل</button>' +
+      '<button class="btn" id="nt-send"' + (ADM.aud === 'some' && !ntPickIds().length ? ' disabled' : '') + '>' + ntSendLabel() + '</button>' +
       '<div class="muted" id="nt-res" style="font-size:12px;padding:8px 2px;min-height:18px"></div></div>';
   }
 
@@ -10468,6 +10560,10 @@ var P90_MC = 0;
     if (h === '#admin') { openAdmin(); return true; }
     if (h === '#quiz') { openQuiz(); return true; }
     if (h === '#workout') { openWorkoutHash(); return true; }
+    if (h === '#notifs') {
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+      S.inbox = true; NB.items = null; NB.err = ''; render(); window.scrollTo(0, 0); nbLoad(); return true;
+    }
     if (h === '#adhkar') { openTabHash('adhkar'); return true; }
     if (h === '#hadith') { openTabHash('hadith'); return true; }
     if (h === '#quran') { rememberQuran(); MQ.startDay(null); openTabHash('quran'); return true; }
@@ -17980,5 +18076,28 @@ html.dark .nb-ic{background:rgba(105,223,183,.14);color:#69DFB7}
 .qzp-pt{font-size:10px;color:rgba(0,0,0,.5);margin-top:1px;font-variant-numeric:tabular-nums}
 .qzp-med{position:relative;margin-top:6px;line-height:0}
 .qzp-med svg{display:block}
+</style><style id="p90-notif">
+/* ---------- عنوان الإشعار باين ---------- */
+.nb-item{align-items:flex-start!important}
+.nb-item .tx b{display:block;font-size:14px!important;font-weight:700!important;color:var(--ink);line-height:1.45}
+.nb-item .tx small{display:block;font-size:12px;color:var(--muted);margin-top:2px;line-height:1.65}
+.nb-item .tx em{display:block;font-style:normal;font-size:10.5px;color:var(--muted);margin-top:5px;opacity:.8}
+.nb-item .nb-ic{background:rgba(15,122,95,.12)!important;color:#0B6B53!important}
+/* ---------- اختيار المستلمين ---------- */
+.nt-aud{display:flex;gap:6px;margin:2px 0 12px;background:rgba(12,65,55,.06);border-radius:14px;padding:4px}
+.nt-aud button{flex:1;border:0;background:transparent;font:inherit;font-size:12.5px;color:var(--muted);padding:9px 6px;border-radius:11px;cursor:pointer}
+.nt-aud button[aria-selected=true]{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(12,65,55,.12)}
+.nt-q{width:100%;font:inherit;font-size:13px;padding:10px 12px;border-radius:12px;border:1px solid rgba(12,65,55,.18);background:rgba(255,255,255,.7);color:inherit;margin-bottom:8px;box-sizing:border-box}
+.nt-list{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.55)}
+.nt-row{display:flex;align-items:center;gap:9px;padding:9px 11px;border-bottom:1px solid var(--line);cursor:pointer}
+.nt-row:last-child{border-bottom:0}
+.nt-row .nm{flex:1;min-width:0;font-size:12.5px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nt-row .ph{font-size:10.5px;color:var(--muted);direction:ltr}
+.nt-box{flex:none;width:19px;height:19px;border-radius:6px;border:1.5px solid rgba(12,65,55,.3);display:grid;place-items:center;font-size:12px;color:#fff}
+.nt-row[aria-selected=true] .nt-box{background:#0F7A5F;border-color:#0F7A5F}
+.nt-foot{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:11.5px;color:var(--muted)}
+.nt-foot .sp{flex:1}
+.nt-foot button{border:0;background:transparent;font:inherit;font-size:11.5px;color:#0F7A5F;cursor:pointer;padding:4px 2px}
+.nt-empty{padding:16px 12px;font-size:12px;color:var(--muted);text-align:center}
 </style></body>
 </html>
