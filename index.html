@@ -1057,6 +1057,8 @@ html.dark .mqr{--mq-accent:#69DFB7;--mq-paper:#142720}
 .mqTop{display:flex;align-items:center;gap:7px;padding:0 1px;text-align:center}
 .mqTop button{font-size:12px;white-space:nowrap}
 .mqTitle{flex:1;min-width:0;line-height:1.5}.mqTitle b,.mqTitle small{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}.mqTitle b{font-size:15px}.mqTitle small{font-size:11px;color:var(--muted)}
+.cp-miss{font-size:12.5px;color:var(--muted);text-align:center;margin:18px 0 2px;line-height:1.7}
+.cp-out{margin-top:4px}
 .mqPage{height:clamp(300px,calc(100vh - 277px),590px);height:clamp(300px,calc(100dvh - 277px),590px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom;padding:19px 19px 24px;background:var(--mq-paper);border:1px solid rgba(12,65,55,.18);border-radius:16px;box-shadow:0 12px 26px -24px #0c413785;scrollbar-width:thin}
 html.dark .mqPage{border-color:rgba(105,223,183,.23)}
 .mqVerses{margin:0 0 12px;text-align:right;font:400 clamp(22px,5.9vw,30px)/2.02 AmiriQuran,Amiri,serif;color:var(--ink);overflow-wrap:break-word;padding-right:8px}
@@ -6008,6 +6010,7 @@ var MQ=(function(){
     window.addEventListener('resize',queueFit);
     host.tabIndex=-1;host.addEventListener('keydown',function(e){if(e.key==='ArrowRight'&&page<total){e.preventDefault();show(page+1);}if(e.key==='ArrowLeft'&&page>1){e.preventDefault();show(page-1);}});
     swipeSetup(host);dockSetup(host);
+    window.__mqShow=show;window.__mqState=function(){return {page:page,total:total};};
   }
   function unmount(){document.body.classList.remove('mq-focused');if(!root)return;if(fitObserver){fitObserver.disconnect();fitObserver=null;}if(fitFrame){cancelAnimationFrame(fitFrame);fitFrame=0;}window.removeEventListener('resize',queueFit);stop();root=null;sheetVersion++;}
   window.addEventListener('pagehide',unmount);
@@ -7540,6 +7543,16 @@ var P90_MC = 0;
       body +
       '<div id="cp-msg" class="muted" style="min-height:22px;margin-top:10px;font-size:13px"></div>' +
       (db.needsProfile ? '' : '<button class="btn ghost" id="cp-back" type="button" style="margin-top:16px">رجوع</button>') +
+      '<div class="cp-out">' +
+        '<div class="cp-miss">' + (function () {
+          var m = [];
+          if (!ver) m.push('تأكيد الإيميل');
+          if (!ph) m.push('رقم الموبايل');
+          if (!st.gender) m.push('النوع');
+          return m.length ? ('فاضل: ' + m.join(' + ')) : 'كل حاجة تمام';
+        })() + '</div>' +
+        '<button class="btn ghost" id="cp-switch" type="button" style="margin-top:8px">تسجيل خروج / حساب تاني</button>' +
+      '</div>' +
       '</div>';
   }
   var CP_MSG = {
@@ -7640,6 +7653,16 @@ var P90_MC = 0;
     });
     var bk = document.getElementById('cp-back');
     if (bk) bk.addEventListener('click', function () { try { location.search = ''; } catch (e) {} render(); });
+    var sw = document.getElementById('cp-switch');
+    if (sw) sw.addEventListener('click', function () {
+      if (!confirm('هتخرج من الحساب على الجهاز ده. تقدّمك على السيرفر مش هيتأثر، وهترجع تدخل بالباسورد. متأكد؟')) return;
+      db = { student: null, ticks: {}, pages: {} };
+      save();
+      mode = 'new';
+      try { history.replaceState(null, '', location.pathname); } catch (e) {}
+      render();
+      window.scrollTo(0, 0);
+    });
   }
   function meView() {
     pgLoad();
