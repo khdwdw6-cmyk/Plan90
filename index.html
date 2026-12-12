@@ -10455,12 +10455,12 @@ var P90_MC = 0;
   }
   function qzPlanInner() {
     var rows = QZ.plan;
-    var h = '<div class="qz-board"><h3>' + I.trophy + 'متصدّرون الخطة كاملة</h3>';
+    var h = '<div class="qz-board"><h3>' + I.trophy + 'أكتر أيام كاملة في الخطة</h3>';
     if (rows === null || rows === undefined) return h + '<div class="fd-sk"></div></div>';
     if (!rows.length) return h + '<div class="qz-none">لسه محدش كمّل يوم كامل</div></div>';
     return h + rows.map(function (r, i) {
       return '<div class="qz-row r' + (i + 1) + '"><span class="qz-rank">' + ar(i + 1) + '</span>' + fdAv(r.name, r.avatar, false, true) +
-        '<span class="nm">' + esc(r.name) + '</span><span class="pt">' + ar(r.days) + ' يوم</span></div>';
+        '<span class="nm">' + esc(r.name) + '</span><span class="pt">' + ar(r.days) + ' من ٩٠ يوم</span></div>';
     }).join('') + '</div>';
   }
   function qzPlanCard() { return '<div id="qz-plan-slot">' + qzPlanInner() + '</div>'; }

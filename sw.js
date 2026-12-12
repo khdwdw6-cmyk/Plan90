@@ -8,7 +8,7 @@
    ========================================================================== */
 'use strict';
 
-var VERSION = 'plan90-v8-2026-12-12-phonefix';
+var VERSION = 'plan90-v8-2026-12-12-boardfix';
 var CORE = [
   './',
   './index.html',
