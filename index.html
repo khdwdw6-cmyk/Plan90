@@ -4911,7 +4911,7 @@ var Sync = (function () {
       db().needsProfile = !!res.needs_profile;
       db().student.gender = res.gender || '';
       db().needsGender = !!res.needs_gender;
-      db().student.phone = res.phone || db().student.phone;
+      db().student.phone = (function (v) { v = String(v == null ? '' : v).trim().replace(/[\s\-()]/g, ''); if (!v || v.indexOf('@') >= 0) return ''; return (/^01[0-9]{9}$/.test(v) || /^\+?[0-9]{8,15}$/.test(v)) ? v : ''; })(res.phone);
       // المواعيد الثابتة: الداتابيز هي الأصل. لو العمود لسه مش موجود (السكربت
       // ما اتشغّلش) منلمسش حاجة، ولو الداتابيز فاضية تمامًا بنرفع اللي على الجهاز مرة واحدة.
       if ('slots' in res || 'ramadan' in res) {
@@ -6011,6 +6011,12 @@ var MQ=(function(){
 })();
 
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
+  /* رقم الموبايل بس: أي قيمة مش رقم بترجع فاضية (الإيميل مش رقم) */
+  function asPhone(v) {
+    v = String(v == null ? '' : v).trim().replace(/[\s\-()]/g, '');
+    if (!v || v.indexOf('@') >= 0) return '';
+    return (/^01[0-9]{9}$/.test(v) || /^\+?[0-9]{8,15}$/.test(v)) ? v : '';
+  }
   function isHoliday(s) { return !!(db.holidays && db.holidays[s]); }
   function setHoliday(s, on) {
     if (!db.holidays) db.holidays = {};
@@ -6566,7 +6572,7 @@ var MQ=(function(){
     var finish = function (res) {
       db.student = {
         name: (res && res.name) || (db.student && db.student.name) || db.pendingName || 'طالب',
-        phone: (res && res.phone) || (identNow && identNow.value) || '',
+        phone: (function (a, b) { a = String(a || '').trim().replace(/[\s\-()]/g, ''); if (a && a.indexOf('@') < 0 && (/^01[0-9]{9}$/.test(a) || /^\+?[0-9]{8,15}$/.test(a))) return a; b = String(b || '').trim().replace(/[\s\-()]/g, ''); return (b && b.indexOf('@') < 0 && (/^01[0-9]{9}$/.test(b) || /^\+?[0-9]{8,15}$/.test(b))) ? b : ''; })((res && res.phone), (identNow && identNow.value)),
         since: todayISO()
       };
       db.pendingName = '';
@@ -7500,7 +7506,7 @@ var P90_MC = 0;
 
   function completeProfileView() {
     var st = db.student || {};
-    var em = st.email || '', ver = !!st.email_verified, ph = st.phone || '';
+    var em = st.email || '', ver = !!st.email_verified, ph = asPhone(st.phone);
     var body = '';
     if (!st.gender) {
       body += '<div class="field"><label>النوع</label><div style="display:flex;gap:8px">' +
@@ -7556,7 +7562,7 @@ var P90_MC = 0;
           if (err) { Array.prototype.forEach.call(document.querySelectorAll('.gpick'), function (x) { x.disabled = false; }); cpMsg(err); return; }
           db.student.gender = (res && res.gender) || g;
           db.needsGender = false;
-          db.needsProfile = !(db.student.gender && db.student.email_verified && (db.student.phone || ''));
+          db.needsProfile = !(db.student.gender && db.student.email_verified && asPhone(db.student.phone));
           save(); render();
         });
       });
@@ -7588,7 +7594,7 @@ var P90_MC = 0;
         db.student.email = (res && res.email) || em.trim();
         db.student.email_verified = true;
         window.__cpSent = false;
-        db.needsProfile = !(db.student.email_verified && (db.student.phone || ''));
+        db.needsProfile = !(db.student.email_verified && asPhone(db.student.phone));
         save(); render();
       });
     });
@@ -7600,8 +7606,8 @@ var P90_MC = 0;
       Sync.setPhone(v, function (err, res) {
         sv.disabled = false;
         if (err) { cpMsg(err); return; }
-        db.student.phone = (res && res.phone) || v;
-        db.needsProfile = !(db.student.email_verified && (db.student.phone || ''));
+        db.student.phone = asPhone((res && res.phone) || v);
+        db.needsProfile = !(db.student.email_verified && asPhone(db.student.phone));
         save(); render();
       });
     });
