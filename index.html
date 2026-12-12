@@ -1089,6 +1089,7 @@ html.dark .mqPage{border-color:rgba(105,223,183,.23)}
 #tabbar.tabbar{grid-template-columns:repeat(10,minmax(0,1fr))!important}
 @media(max-width:580px){#tabbar.tabbar{grid-template-columns:repeat(5,minmax(0,1fr))!important}.mqPage{height:clamp(265px,calc(100vh - 332px),590px);height:clamp(265px,calc(100dvh - 332px),590px)}}
 .mqPage.mqFirst{display:flex;flex-direction:column;justify-content:center}
+.okline{font-size:13.5px;color:var(--ink);background:rgba(6,214,160,.10);border:1px solid rgba(6,214,160,.35);border-radius:12px;padding:10px 12px}
 
 .mqBasmala{cursor:pointer;border-radius:6px}.mqBasmala.on{background:rgba(40,180,133,.24)}.mqBasmala:focus-visible{outline:2px solid var(--mq-accent)}
 @media(min-width:760px){.mqPage{height:clamp(300px,calc(100vh - 395px),590px);height:clamp(300px,calc(100dvh - 395px),590px)}}
@@ -4829,6 +4830,21 @@ var Sync = (function () {
       })
       .catch(function () { cb('مفيش نت — جرّب تاني بعد شوية'); });
   }
+  function emailRequest(email, cb) {
+    rpc('email_request_code', { p_token: db().token, p_email: email || '' })
+      .then(function (r) { cb(r && r.status === 'ok' ? null : ((r && r.status) || 'error'), r); })
+      .catch(function () { cb('error'); });
+  }
+  function emailVerify(email, code, cb) {
+    rpc('email_verify_code', { p_token: db().token, p_email: email || '', p_code: code || '' })
+      .then(function (r) { cb(r && r.status === 'ok' ? null : ((r && r.status) || 'error'), r); })
+      .catch(function () { cb('error'); });
+  }
+  function setPhone(phone, cb) {
+    rpc('profile_set_phone', { p_token: db().token, p_phone: phone || '' })
+      .then(function (r) { cb(r && r.status === 'ok' ? null : ((r && r.status) || 'error'), r); })
+      .catch(function () { cb('error'); });
+  }
   function logout(cb) {
     if (!on() || !db().token) return cb(false);
     rpc('student_logout', { p_token: db().token }).then(function (r) {
@@ -4885,6 +4901,9 @@ var Sync = (function () {
       db().student.name = res.name || db().student.name;
       db().student.display_name = res.display_name || res.name || db().student.name;
       db().student.has_pass = !!res.has_pass;
+      db().student.email = res.email || '';
+      db().student.email_verified = !!res.email_verified;
+      db().needsProfile = !!res.needs_profile;
       db().student.phone = res.phone || db().student.phone;
       // المواعيد الثابتة: الداتابيز هي الأصل. لو العمود لسه مش موجود (السكربت
       // ما اتشغّلش) منلمسش حاجة، ولو الداتابيز فاضية تمامًا بنرفع اللي على الجهاز مرة واحدة.
@@ -5006,7 +5025,7 @@ var Sync = (function () {
   return {
     on: on, attach: attach, register: register, pull: pull,
     identNorm: identNorm, identOk: identOk, login: login, signup: signup,
-    setPass: setPass, logout: logout, claim: claim, passState: passState, adminSetPass: adminSetPass,
+    setPass: setPass, logout: logout, emailRequest: emailRequest, emailVerify: emailVerify, setPhone: setPhone, claim: claim, passState: passState, adminSetPass: adminSetPass,
     pushCheck: pushCheck, pushPages: pushPages, flush: flush,
     adoptSlots: adoptSlots, saveSlots: saveSlots,
     adminPinSet: adminPinSet, adminBootstrap: adminBootstrap, adminList: adminList,
@@ -6456,6 +6475,7 @@ var MQ=(function(){
     if (S.admin) { tabbar.style.display = 'none'; topbar.innerHTML = ''; view.innerHTML = adminView(); bindAdmin(); return; }
     if (legacy && legacy.forced) { tabbar.style.display = 'none'; topbar.innerHTML = ''; view.innerHTML = loginView(); bindLogin(); return; }
     if (!db.student || window.__p90gate) { tabbar.style.display = 'none'; topbar.innerHTML = ''; view.innerHTML = loginView(); bindLogin(); return; }
+    if (!S.admin && (db.needsProfile || /[?&]gate=1/.test(location.search))) { tabbar.style.display = 'none'; topbar.innerHTML = ''; view.innerHTML = completeProfileView(); bindCompleteProfile(); return; }
     if (!S.slots && !db.slotsAsked) S.slots = 'onboard';
     if (S.slots === 'exams') { tabbar.style.display = 'none'; topbar.innerHTML = ''; view.innerHTML = examsView(); bindExams(); return; }
     if (S.slots) { tabbar.style.display = 'none'; topbar.innerHTML = ''; view.innerHTML = slotsView(S.slots); bindSlots(); return; }
@@ -7471,6 +7491,95 @@ var P90_MC = 0;
   setTimeout(function () { try { invClaim(); } catch (e) {} }, 1200);
   setTimeout(function () { try { invClaim(); } catch (e) {} }, 4000);
 
+  function completeProfileView() {
+    var st = db.student || {};
+    var em = st.email || '', ver = !!st.email_verified, ph = st.phone || '';
+    var body = '';
+    if (ver) {
+      body += '<div class="okline" style="margin-bottom:14px">✓ إيميلك متأكد: <b dir="ltr">' + esc(em) + '</b></div>';
+    } else {
+      body += '<div class="field"><label>إيميلك</label><input id="cp-email" type="email" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" dir="ltr" placeholder="name@mail.com" value="' + esc(em) + '"></div>' +
+        '<button class="btn" id="cp-send" type="button">ابعت الكود</button>' +
+        '<div id="cp-codebox"' + (window.__cpSent ? '' : ' hidden') + '>' +
+        '<div class="field" style="margin-top:12px"><label>الكود اللي وصل الإيميل</label><input id="cp-code" type="text" inputmode="numeric" maxlength="6" dir="ltr" placeholder="000000"></div>' +
+        '<button class="btn" id="cp-verify" type="button">تأكيد الكود</button></div>';
+    }
+    if (ph) {
+      body += '<div class="okline" style="margin-top:14px">✓ رقمك: <b dir="ltr">' + esc(ph) + '</b></div>';
+    } else {
+      body += '<div class="field" style="margin-top:14px"><label>رقم الموبايل</label><input id="cp-phone" type="tel" inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx"></div>' +
+        '<button class="btn ghost" id="cp-savephone" type="button">حفظ الرقم</button>';
+    }
+    return '<div class="sec" style="padding-top:24px">' +
+      '<h1 style="font-size:22px;margin:0 0 10px">كمّل حسابك</h1>' +
+      '<p class="lead" style="margin:0 0 18px">عشان نقدر نبعتلك كود الدخول وتلاقي حسابك على أي جهاز، محتاجين إيميل متأكد منه ورقم موبايل.</p>' +
+      body +
+      '<div id="cp-msg" class="muted" style="min-height:22px;margin-top:10px;font-size:13px"></div>' +
+      (db.needsProfile ? '' : '<button class="btn ghost" id="cp-back" type="button" style="margin-top:16px">رجوع</button>') +
+      '</div>';
+  }
+  var CP_MSG = {
+    bad_email: 'الإيميل مش مظبوط — اكتبه زي name@mail.com',
+    email_taken: 'الإيميل ده متسجل على حساب تاني.',
+    too_many: 'طلبت أكواد كتير. استنى شوية وجرّب تاني.',
+    wait: 'استنى دقيقة قبل ما تطلب كود تاني.',
+    busy: 'الضغط عالي دلوقتي، جرّب بعد شوية.',
+    bad_code: 'الكود غلط. جرّب تاني.',
+    expired: 'الكود انتهت صلاحيته — اطلب كود جديد.',
+    locked: 'محاولات كتير على الكود ده — اطلب كود جديد.',
+    bad_phone: 'رقم الموبايل مش مظبوط — لازم ١١ رقم ويبدأ بـ01.',
+    phone_taken: 'الرقم ده متسجل على حساب تاني.',
+    bad_token: 'الجلسة انتهت — ادخل تاني.'
+  };
+  function cpMsg(k) { var e = document.getElementById('cp-msg'); if (e) e.textContent = CP_MSG[k] || 'حصلت مشكلة، جرّب تاني.'; }
+  function bindCompleteProfile() {
+    var snd = document.getElementById('cp-send');
+    if (snd) snd.addEventListener('click', function () {
+      var el = document.getElementById('cp-email');
+      var v = el ? el.value.trim() : '';
+      if (!v) { cpMsg('bad_email'); return; }
+      snd.disabled = true; cpMsg('');
+      Sync.emailRequest(v, function (err) {
+        snd.disabled = false;
+        if (err) { cpMsg(err); return; }
+        window.__cpSent = true;
+        var box = document.getElementById('cp-codebox'); if (box) box.hidden = false;
+        var e = document.getElementById('cp-msg'); if (e) e.textContent = 'بعتنالك كود على ' + v + ' — اكتبه تحت.';
+        var c = document.getElementById('cp-code'); if (c) c.focus();
+      });
+    });
+    var vfy = document.getElementById('cp-verify');
+    if (vfy) vfy.addEventListener('click', function () {
+      var em = (document.getElementById('cp-email') || {}).value || '';
+      var cd = (document.getElementById('cp-code') || {}).value || '';
+      if (!/^[0-9]{6}$/.test(cd.trim())) { cpMsg('bad_code'); return; }
+      vfy.disabled = true;
+      Sync.emailVerify(em.trim(), cd.trim(), function (err, res) {
+        vfy.disabled = false;
+        if (err) { cpMsg(err); return; }
+        db.student.email = (res && res.email) || em.trim();
+        db.student.email_verified = true;
+        window.__cpSent = false;
+        db.needsProfile = !(db.student.email_verified && (db.student.phone || ''));
+        save(); render();
+      });
+    });
+    var sv = document.getElementById('cp-savephone');
+    if (sv) sv.addEventListener('click', function () {
+      var v = ((document.getElementById('cp-phone') || {}).value || '').trim();
+      if (!v) { cpMsg('bad_phone'); return; }
+      sv.disabled = true;
+      Sync.setPhone(v, function (err, res) {
+        sv.disabled = false;
+        if (err) { cpMsg(err); return; }
+        db.student.phone = (res && res.phone) || v;
+        db.needsProfile = !(db.student.email_verified && (db.student.phone || ''));
+        save(); render();
+      });
+    });
+    var bk = document.getElementById('cp-back');
+    if (bk) bk.addEventListener('click', function () { try { location.search = ''; } catch (e) {} render(); });
+  }
   function meView() {
     pgLoad();
     var t = activeDay(), done = totalComplete(), st = streak(), pg = 0, k;
