@@ -1142,6 +1142,7 @@ html.dark .me-toast span{background:#06D6A0;color:#04231C}
 html.dark .me-edit{background:#14312A;color:#9FE8D4}
 html.dark .me-sheet-in{background:#0B1A16;color:#EAF6F2;border-color:rgba(255,255,255,.14)}
 </style>
+
 </head>
 <body>
 <script src="plan90-workout.js"></script>
@@ -4083,13 +4084,14 @@ html.dark .me-sheet-in{background:#0B1A16;color:#EAF6F2;border-color:rgba(255,25
     var i = Math.round((cur - base) / 86400000);
     return i > 0 ? i : 0;
   }
+  var I_CHEV = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>';
   window.hadithDayCardHTML = function (dISO) {
     if (!H.length) return '';
-    var idx = dayIndex(dISO) % H.length;
-    var it = H[idx];
-    return '<div class="sec"><div class="sec-head"><h2>حديث اليوم</h2>' +
-      '<span class="meta">اليوم ' + ar(dayIndex(dISO) + 1) + '</span></div>' +
-      cardHTML(idx, it, { today: true }) + '</div>';
+    var idx = dayIndex(dISO) % H.length, it = H[idx];
+    var t = String(it.title || '');
+    return '<button class="rowlink" type="button" data-goto="hadith"><span class="ico">' + (window.P90_HD_ICON || '') + '</span>' +
+      '<span class="tx"><b>حديث اليوم</b><small>' + esc(t.slice(0, 64)) + (t.length > 64 ? '…' : '') + '</small></span>' +
+      '<span class="go">' + I_CHEV + '</span></button>';
   };
 
   /* ---------- فتح/قفل الشرح (تفويض على مستوى الصفحة) ---------- */
@@ -6244,7 +6246,7 @@ var MQ=(function(){
   var view = document.getElementById('view');
   var tabbar = document.getElementById('tabbar');
   var topbar = document.getElementById('topbar');
-  var S = { tab: (window.__TAB || 'today'), dayView: null, field: 0, month: 0, admin: false, adh: 'morning', adhDay: null, set: false, inbox: false };
+  var S = { tab: (window.__TAB || 'today'), dayView: null, field: 0, month: 0, admin: false, adh: 'morning', adhDay: null, set: false, inbox: false, sec: null, mseg: null };
   var mode = 'new';
   var legacy = null;   // {name, sameDevice, forced, ident}
 
@@ -6475,17 +6477,26 @@ var MQ=(function(){
     if(location.hash==='#quran')history.replaceState(null,'',location.pathname+location.search);
     S.tab=from.tab;S.dayView=from.day;S.set=false;render();window.scrollTo(0,from.scroll);
   }
+  var USER_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.6"/><path d="M4.8 20c0-3.6 3.2-5.6 7.2-5.6s7.2 2 7.2 5.6"/></svg>';
+  var SEC_TABS = ['motivation', 'plan', 'sira', 'hadith', 'skills', 'guide'];
+  function goTab(t, mseg) {
+    if (SEC_TABS.indexOf(t) >= 0) { S.sec = t; S.tab = 'me'; S.mseg = 'secs'; }
+    else { S.sec = null; S.tab = t; S.mseg = mseg || (t === 'me' ? 'prog' : null); }
+    S.admin = false; S.set = false; S.inbox = false; S.dayView = null; S.adhDay = null;
+    render(); window.scrollTo(0, 0);
+  }
+  window.__p90tab = goTab;
   function nav() {
-    var tabs = [['today', 'النهاردة', I.sun], ['motivation', 'التحفيز', I.spark], ['plan', 'الجدول', I.cal], ['adhkar', 'الأذكار', I.book], ['sira', 'السيرة', I.sira], ['hadith', 'الأحاديث', window.P90_HD_ICON], ['skills', 'المهارات', I.grid], ['feed', 'المجتمع', I.people], ['quran', 'المصحف', QICON], ['me', 'تقدّمي', I.chart], ['guide', 'الدليل', GUIDE_ICON], ['workout', 'التمرين', I.dumbbell]];
+    var tabs = [['today', 'النهاردة', I.sun], ['adhkar', 'الأذكار', I.book], ['feed', 'المجتمع', I.people], ['quran', 'المصحف', QICON], ['workout', 'التمرين', I.dumbbell], ['me', 'أنا', USER_ICO]];
     var pendN = (typeof pendingDays === 'function') ? pendingDays().length : 0;
     tabbar.innerHTML = tabs.map(function (t) {
-      var badge = (t[0] === 'motivation' && pendN > 1) ? '<i class="tbadge">' + ar(pendN) + '</i>' : '';
-      return '<button data-tab="' + t[0] + '" aria-selected="' + ((S.tab === t[0] && !S.set) ? 'true' : 'false') + '">' + t[2] + '<span>' + t[1] + '</span>' + badge + '</button>';
+      var badge = (t[0] === 'me' && pendN > 1) ? '<i class="tbadge">' + ar(pendN) + '</i>' : '';
+      return '<button data-tab="' + t[0] + '" aria-selected="' + ((S.tab === t[0] && !S.set && !S.sec) ? 'true' : 'false') + '">' + t[2] + '<span>' + t[1] + '</span>' + badge + '</button>';
     }).join('');
   }
   tabbar.addEventListener('click', function (e) {
     var b = e.target.closest('button[data-tab]'); if (!b) return;
-    if (b.dataset.tab === 'quran') { rememberQuran(); MQ.startDay(null); } S.tab = b.dataset.tab; S.dayView = null; S.admin = false; S.set = false; S.adhDay = null; render(); window.scrollTo(0, 0);
+    if (b.dataset.tab === 'quran') { rememberQuran(); MQ.startDay(null); } S.tab = b.dataset.tab; S.dayView = null; S.admin = false; S.set = false; S.adhDay = null; S.sec = null; S.mseg = null; render(); window.scrollTo(0, 0);
   });
 
   function render() {
@@ -6507,18 +6518,15 @@ var MQ=(function(){
     nav();
     nbUnread();
     if (S.set) { view.innerHTML = settingsView(); stBind(); ntfSync(); return; }
+    if (S.tab !== 'me') S.sec = null;
+    topbar.style.display = (S.tab === 'quran') ? 'none' : '';
     if (S.tab === 'today') view.innerHTML = dayView(S.dayView || activeDay(), !!S.dayView);
-    else if (S.tab === 'motivation') { view.innerHTML = motivationView(); bindMotivation(); }
-    else if (S.tab === 'plan') view.innerHTML = planView();
     else if (S.tab === 'adhkar') { if (!S.adhDay) S.adhDay = S.dayView || todayISO(); view.innerHTML = adhkarView(S.adhDay, S.adh); }
-    else if (S.tab === 'sira') { view.innerHTML = window.SIRA.html(); window.SIRA.bind(); }
     else if (S.tab === 'workout') { if (window.WO && WO.setGender) WO.setGender((db.student && db.student.gender) || 'm'); view.innerHTML = (window.WO ? window.WO.html() : ''); if (window.WO) window.WO.bind(); }
-    else if (S.tab === 'hadith') { view.innerHTML = window.HADITH.html(); window.HADITH.bind(); }
     else if (S.tab === 'feed') { view.innerHTML = fdView(); fdChrome(); fdBind(); }
     else if (S.tab === 'quran') { view.innerHTML = MQ.html(); MQ.bind(); }
-    else if (S.tab === 'guide') { view.innerHTML = GUIDE.html(false); GUIDE.bind(view.querySelector('.p90-guide'),false); }
     else if (S.tab === 'mulk') view.innerHTML = mulkView();
-    else if (S.tab === 'skills') view.innerHTML = skillsView();
+    else if (S.sec) { view.innerHTML = secView(); secBind(); }
     else view.innerHTML = meView();
     bind();
     ntfSync();
@@ -6653,8 +6661,8 @@ var MQ=(function(){
     var m = meta(s);
     if (!m) return '<div class="sec"><h2>اليوم ده برّه الخطة</h2><p class="muted">الخطة من ١٠ ديسمبر ٢٠٢٦ لـ٩ مارس ٢٠٢٧.</p></div>';
     var p = prayer(s), blocks = blocksOf(s), acts = actsOf(s), done = doneCount(s), total = acts.length;
-    var pct = total ? Math.round(done / total * 100) : 0;
-    var circ = 2 * Math.PI * 30, off = circ - (pct / 100) * circ;
+    var dayNo = Math.max(1, idxOf(s) + 1);
+    var circ = 2 * Math.PI * 30, off = circ - (dayNo / LAST) * circ;
     var d = parseISO(s), now = nowMin(), times = [p.fajr, p.dhuhr, p.asr, p.maghrib, p.isha], nextT = null;
     for (var i = 0; i < times.length; i++) { if (times[i] >= now) { nextT = times[i]; break; } }
     if (nextT === null) nextT = p.fajr;
@@ -6663,47 +6671,46 @@ var MQ=(function(){
     if (isOther) h += '<div class="backrow"><button class="back" id="back">' + I.back + ' رجوع للجدول</button></div>';
     h += '<div class="hero">' +
       '<div class="hero-date">' + WD[m.dow] + ' ' + ar(d.getDate()) + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear() + '</div>' +
-      '<div class="hero-h"><div class="hero-txt"><div class="hero-hijri"><span class="n">' + ar(m.hijriDay) + '</span><span class="m">' + m.phaseName + '</span><span class="y">' + ar(1448) + ' هـ</span></div>' +
+      '<div class="hero-h"><div class="hero-txt">' +
+      '<div class="hero-hijri"><span class="n">' + ar(m.hijriDay) + '</span><span class="m">' + m.phaseName + '</span><span class="y">' + ar(1448) + ' هـ</span></div>' +
       '<div class="hero-sub"><span class="chip gold">' + (isHoliday(s) ? 'إجازة' : (m.phase === 'ramadan' ? 'يوم رمضان' : m.typeLabel)) + '</span>' +
       (m.fasting ? '<span class="chip">' + I.moon + ' صيام</span>' : '') +
-      (done === total ? '<span class="chip" style="color:var(--ok);border-color:#1E5A4C;background:#0B3A31">خلصت النهاردة ✓</span>' : '') +
-      (idxOf(s) === 0 && todayISO() < D.start ? '<span class="chip" style="background:#123F35">لسه مبدأتش · دي أول صفحة</span>' : '') +
+      (done === total && total ? '<span class="chip" style="color:var(--emerald)">خلصت النهاردة ✓</span>' : '') +
+      (idxOf(s) === 0 && todayISO() < D.start ? '<span class="chip">لسه مبدأتش · دي أول صفحة</span>' : '') +
+      '<button class="ghostpill" data-holiday="' + s + '" aria-pressed="' + (isHoliday(s) ? 'true' : 'false') + '">' + (isHoliday(s) ? 'شيل الإجازة من اليوم ده' : 'علّم اليوم إجازة') + '</button>' +
       '</div></div>' +
-      '<div class="ring"><svg width="74" height="74"><circle cx="37" cy="37" r="30" fill="none" stroke="#1E5A4C" stroke-width="5"/>' +
-      '<circle cx="37" cy="37" r="30" fill="none" stroke="#0F7A5F" stroke-width="5" stroke-linecap="round" stroke-dasharray="' + circ + '" stroke-dashoffset="' + off + '" style="transition:stroke-dashoffset .5s cubic-bezier(.2,.8,.3,1)"/></svg>' +
-      '<div class="num" dir="ltr">' + ar(done) + '<small>/' + ar(total) + '</small></div></div></div></div>';
+      '<div class="ringwrap"><div class="ring"><svg width="74" height="74"><circle cx="37" cy="37" r="30" fill="none" stroke="rgba(12,65,55,.13)" stroke-width="5"/>' +
+      '<circle cx="37" cy="37" r="30" fill="none" stroke="var(--emerald)" stroke-width="5" stroke-linecap="round" stroke-dasharray="' + circ + '" stroke-dashoffset="' + off + '" style="transition:stroke-dashoffset .5s cubic-bezier(.2,.8,.3,1)"/></svg>' +
+      '<div class="num" dir="ltr">' + ar(dayNo) + '<small>/' + ar(LAST) + '</small></div></div>' +
+      '<div class="rlab">يومك من الخطة</div></div></div></div>';
 
-    if (!isOther) h += qLegendsRow(s);
-    h += '<div style="padding:0 18px 12px"><button class="btn ghost" data-holiday="' + s + '" aria-pressed="' + (isHoliday(s) ? 'true' : 'false') + '" style="width:100%">' + (isHoliday(s) ? 'شيل الإجازة من اليوم ده' : 'علّم اليوم إجازة') + '</button></div>';
     h += ramadanBanner();
-    h += revBanner(s);
-    h += '<div class="prayers">' + [['الفجر', p.fajr], ['الظهر', p.dhuhr], ['العصر', p.asr], ['المغرب', p.maghrib], ['العشاء', p.isha]].map(function (x) {
-      return '<div class="p' + (x[1] === nextT ? ' next' : '') + '"><b>' + x[0] + '</b><i>' + fmt(x[1]) + '</i></div>';
-    }).join('') + '</div>';
 
-    if (!isOther) h += apkCard();
-    if (!isOther) h += setLinkHTML();
-    h += hadithDayCardHTML(s);
-
-    h += '<div class="sec"><div class="sec-head"><h2>إيه اللي عليك النهاردة</h2><span class="meta">' +
-      (total - done > 0 ? 'فاضل ' + ar(total - done) : 'خلصت') + '</span></div>' +
+    h += '<div class="sec"><div class="sec-head"><h2>مهام اليوم</h2><span class="meta">' +
+      (total - done > 0 ? 'فاضل ' + ar(total - done) + ' من ' + ar(total) : 'خلصت النهاردة') + '</span></div>' +
       '<div class="ordbar">' + (orderFor(s)
         ? '<span class="ordhint">ترتيبك الخاص · ' + (m.typeLabel || '') + '</span><button class="ordreset" data-ordreset="1">رجّع الأصلي</button>'
         : '<span class="ordhint">اسحب أي مهمة من <span class="gi">≡</span> وحطها في المكان اللي يريحك، ووقتها بيتظبط معاها لوحده.</span>') + '</div>' +
       '<div class="list stagger" id="ordlist" data-orddef="' + ordOf(blocksOf(s, true)) + '">' + blocks.map(function (b) { return taskRow(s, b); }).join('') + '</div></div>';
 
-    var target = quranTargetOf(blocks);
+    var target = quranTargetOf(blocks), pg = pagesOf(s);
+    h += '<div class="sec"><div class="sec-head"><h2>بعد المهام</h2><span class="meta">نفس البلوكات، مرتّبة بالأهم</span></div><div class="list">';
+    if (!isOther) h += qLegendsRow(s);
     if (target) {
-      var pg = pagesOf(s), pct2 = Math.min(100, Math.round(pg / target * 100));
-      h += '<div class="qcard"><div class="qtop"><h3>قرآن النهاردة</h3><span class="goal">الهدف ' + ar(target) + ' صفحة</span></div>' +
-        '<div class="qbar"><i style="width:' + pct2 + '%"></i></div>' +
-        '<div class="qrow"><div class="n">' + ar(pg) + '<small>من ' + ar(target) + '</small></div>' +
-        '<div class="stepper"><button data-q="-1" ' + (pg <= 0 ? 'disabled' : '') + '>−</button><button data-q="1" ' + (pg >= target ? 'disabled' : '') + '>+</button></div></div>' +
-        '<button class="qopen" data-goto="quran" data-qday="' + esc(s) + '">افتح المصحف ←</button></div>';
+      h += '<div class="rowlink"><span class="ico">' + I.book + '</span><span class="tx"><b>قرآن النهاردة</b><small>الهدف ' + ar(target) + ' صفحة · خلّصت ' + ar(pg) + ' من ' + ar(target) + '</small></span>' +
+        '<span class="qstep"><button class="qmini" type="button" data-q="-1" aria-label="صفحة أقل"' + (pg <= 0 ? ' disabled' : '') + '>-</button><button class="qmini" type="button" data-q="1" aria-label="صفحة أكتر"' + (pg >= target ? ' disabled' : '') + '>+</button></span>' +
+        '<button class="go" type="button" data-goto="quran" data-qday="' + esc(s) + '" aria-label="افتح المصحف">' + I.back + '</button></div>';
     }
+    if (!isOther) h += hadithDayCardHTML(s);
     if (!isOther) h += qLinkRow(s);
-    h += installHint();
-    h += noteBox();
+    h += '</div></div>';
+
+    h += '<div class="prayers">' + [['الفجر', p.fajr], ['الظهر', p.dhuhr], ['العصر', p.asr], ['المغرب', p.maghrib], ['العشاء', p.isha]].map(function (x) {
+      return '<div class="p' + (x[1] === nextT ? ' next' : '') + '"><b>' + x[0] + '</b><i>' + fmt(x[1]) + '</i></div>';
+    }).join('') + '</div>';
+
+    if (!isOther) h += revBanner(s);
+    if (!isOther) h += installHint();
     return h;
   }
 
@@ -6805,22 +6812,25 @@ var MQ=(function(){
 
   function planView() {
     var ph = PHASES[S.month], rows = '';
-    for (var i = 0; i < 30; i++) {
-      var s = addDays(ph.from, i), m = meta(s);
-      if (!m) continue;
+    var m0 = meta(ph.from), pad = m0 ? m0.dow : 0;
+    for (var i = 0; i < pad; i++) rows += '<span class="cd empty"></span>';
+    for (var j = 0; j < 30; j++) {
+      var s = addDays(ph.from, j), mm = meta(s);
+      if (!mm) continue;
       var a = actsOf(s).length, dn = doneCount(s);
       var cls = dn === 0 ? '' : dn === a ? 'full' : 'part';
       var d = parseISO(s);
-      rows += '<button class="dayrow' + (s === todayISO() ? ' today' : '') + '" data-day="' + s + '">' +
-        '<span class="d">' + ar(m.hijriDay) + '<small>' + WDS[m.dow] + '</small></span>' +
-        '<span class="m">' + ar(d.getDate()) + ' ' + MONTHS[d.getMonth()] + '<small>' + (isHoliday(s) ? 'إجازة' : m.typeLabel) + (m.fasting ? ' · صيام' : '') + '</small></span>' +
-        '<span class="dot ' + cls + '"></span></button>';
+      rows += '<button class="cd ' + cls + (s === todayISO() ? ' today' : '') + '" data-day="' + s + '" title="' + (isHoliday(s) ? 'إجازة' : mm.typeLabel) + '">' +
+        '<b>' + ar(d.getDate()) + '</b><small>' + ar(mm.hijriDay) + '</small><i></i></button>';
     }
-    return '<div class="sec" style="padding-top:20px"><div class="sec-head"><h2>الجدول</h2><span class="meta">٩٠ يوم · ٣ شهور</span></div></div>' +
+    return '<div class="sec" style="padding-top:14px"><div class="sec-head"><h2>الجدول</h2><span class="meta">٩٠ يوم · ٣ شهور</span></div></div>' +
       '<div class="months">' + PHASES.map(function (p, i) {
         return '<button data-month="' + i + '" aria-selected="' + (i === S.month) + '">' + p.name + '</button>';
       }).join('') + '</div>' +
-      '<div style="padding:0 18px"><div class="list stagger">' + rows + '</div></div>' + noteBox();
+      '<div class="cal">' + WDS.map(function (w) { return '<span class="cw">' + w + '</span>'; }).join('') + rows + '</div>' +
+      '<div class="cal-legend"><span><i style="background:var(--emerald)"></i>يوم كامل</span><span><i style="background:#E0BE86"></i>جزئي</span><span><i style="background:rgba(12,65,55,.18)"></i>لسه</span></div>' +
+      '<div class="note" style="margin:14px 18px 0">' + I.info + '<div>دوس على أي يوم تشوف مهامه. الرقم الكبير تاريخ الميلادي، والصغير الهجري.</div></div>' +
+      '<div class="sec center" style="padding:16px 0 34px"><span class="muted" style="font-size:11.5px">الخطة من ١٠ ديسمبر ٢٠٢٦ لـ٩ مارس ٢٠٢٧</span></div>';
   }
 
   function skillsView() {
@@ -7668,36 +7678,84 @@ var P90_MC = 0;
     pgLoad();
     var t = activeDay(), done = totalComplete(), st = streak(), pg = 0, k;
     for (k in db.pages) pg += db.pages[k];
-    return '<div class="sec" style="padding-top:20px"><div class="me-head">' +
+    var seg = S.mseg || 'prog';
+    var SEGS = [['prog', 'تقدّمي'], ['secs', 'أقسامي'], ['set', 'إعدادات'], ['acct', 'حسابي'], ['help', 'مساعدة']];
+    var h = '<div class="sec" style="padding-top:20px"><div class="me-head">' +
       '<button class="me-avbtn" id="me-avbtn" type="button" aria-label="غيّر صورة البروفايل">' + avCircle(db.student.name, AV.path, 60) +
       '<span class="me-avcam">' + ME_CAM + '</span></button>' +
       '<div style="min-width:0"><div class="me-nm"><b>' + esc(db.student.display_name || db.student.name || '') + '</b>' +
       '<button class="me-edit" id="me-namebtn" type="button">تعديل الاسم</button></div>' +
       '<div class="muted" style="font-size:12.5px;padding-bottom:4px">' + esc(db.student.phone || '') + '</div></div></div></div>' +
-      '<div class="statgrid">' +
+      '<div class="me-seg">' + SEGS.map(function (x) {
+        return '<button type="button" data-mseg="' + x[0] + '" aria-selected="' + (seg === x[0] && !S.sec) + '">' + x[1] + '</button>';
+      }).join('') + '</div>';
+
+    if (S.sec) return h;
+
+    if (seg === 'secs') {
+      var SECS = [['motivation', I.spark, 'التحفيز', 'كلمة أو فيديو يفتح النفس كل يوم'],
+        ['sira', I.sira, 'السيرة', 'السيرة النبوية كاملة'],
+        ['hadith', window.P90_HD_ICON, 'الأحاديث', 'سلسلة حديث اليوم بشرحه'],
+        ['skills', I.grid, 'المهارات', 'دروس ومهارات تتعلّمها'],
+        ['plan', I.cal, 'الجدول', 'خطة الـ٩٠ يوم كاملة'],
+        ['guide', GUIDE_ICON, 'الدليل', 'شرح التطبيق خطوة بخطوة']];
+      h += '<div class="list">' + SECS.map(function (x) {
+        return '<button class="rowlink" type="button" data-sec="' + x[0] + '"><span class="ico">' + x[1] + '</span>' +
+          '<span class="tx"><b>' + x[2] + '</b><small>' + x[3] + '</small></span><span class="go">' + I.back + '</span></button>';
+      }).join('') + '</div>';
+      return h;
+    }
+
+    if (seg === 'set') return h + settingsView();
+
+    if (seg === 'acct') {
+      h += '<div class="list">' +
+        '<button class="rowlink" id="logout" type="button"><span class="tx"><b>' +
+        (db.student.has_pass ? 'تسجيل الخروج' : 'حطّ باسورد الأول') + '</b><small>' +
+        (db.student.has_pass ? 'هيخرج من الجهاز ده — وهتحتاج الباسورد لو رجعت' : 'عشان تقدر ترجع لحسابك بعد ما تخرج') +
+        '</small></span></button></div>' +
+        '<div class="sec center" style="padding:16px 18px 34px"><button class="btn ghost" id="reset" style="max-width:220px;margin:0 auto">امسح بيانات الجهاز</button>' +
+        (ownerOn() ? '<div style="margin-top:16px"><a href="#admin" class="muted" style="font-size:11.5px">لوحة صاحب الخطة</a></div>' : '') + '</div>';
+      return h;
+    }
+
+    if (seg === 'help') {
+      h += '<div class="list">' +
+        '<button class="rowlink" type="button" data-sec="guide"><span class="ico">' + GUIDE_ICON + '</span><span class="tx"><b>دليل التطبيق</b><small>شرح كل قسم خطوة بخطوة</small></span><span class="go">' + I.back + '</span></button>' +
+        '<a class="rowlink" href="privacy.html"><span class="ico">' + PRIV_ICO + '</span><span class="tx"><b>الخصوصية والشروط</b><small>إيه البيانات اللي بتتجمع ومين بيشوفها</small></span><span class="go">' + I.out + '</span></a>' +
+        '<a class="rowlink" href="https://wa.me/201098667070" target="_blank" rel="noopener"><span class="ico">' + I.chat + '</span><span class="tx"><b>تواصل مع مصمم الموقع</b><small>على واتساب · 01098667070</small></span><span class="go">' + I.out + '</span></a>' +
+        '</div>';
+      return h;
+    }
+
+    h += '<div class="statgrid">' +
       '<div class="stat"><div class="k">' + ar(st) + '</div><div class="l">أيام ورا بعض</div></div>' +
       '<div class="stat"><div class="k">' + ar(done) + '</div><div class="l">يوم كامل من ٩٠</div></div>' +
       '<div class="stat"><div class="k">' + ar(pg) + '</div><div class="l">صفحة قرآن</div></div>' +
       '<div class="stat"><div class="k" dir="ltr" style="text-align:right">' + ar(doneCount(t)) + '/' + ar(actsOf(t).length) + '</div><div class="l">مهام النهاردة</div></div>' +
       '</div>' +
-      inviteCard() + pgCardHTML() + weeklyCard() + khatmaCard() + soundCard() +
-      '<div class="sec"><div class="sec-head"><h2>مواعيدك</h2></div><div class="list">' +
-      '<button class="rowlink" data-slots="1"><span class="ico">' + I.cal + '</span><span class="tx"><b>المواعيد الثابتة</b><small>' + slotsCount(db.slots) + '</small></span><span class="go">' + I.back + '</span></button>' +
-      '<button class="rowlink" data-exams="1"><span class="ico">' + I.cal + '</span><span class="tx"><b>مواعيد امتحاناتك</b><small>' + examsStatus() + '</small></span><span class="go">' + I.back + '</span></button>' +
-      '</div></div>' +
-      '<div class="sec"><div class="sec-head"><h2>مصادر</h2></div><div class="list">' +
-      '<a class="rowlink" href="' + COURSE + '" target="_blank" rel="noopener"><span class="ico">' + I.spark + '</span><span class="tx"><b>دورة الاستعداد لرمضان</b><small>الشيخ أمجد سمير</small></span><span class="go">' + I.out + '</span></a>' +
-      '<a class="rowlink" href="' + COURSE2 + '" target="_blank" rel="noopener"><span class="ico">' + C2_ICO + '</span><span class="tx"><b>دورة الاستعداد لرمضان — عالسكة</b><small>' + course2Label() + (course2Active(t) ? ' · شغّالة دلوقتي' : '') + '</small></span><span class="go">' + I.out + '</span></a>' +
-      '<a class="rowlink" href="' + appLink(PKG_IQRA, IQRA) + '" target="_blank" rel="noopener"><span class="ico">' + I.book + '</span><span class="tx"><b>تطبيق القرآن</b><small>حفظ ومراجعة</small></span><span class="go">' + I.out + '</span></a>' +
-      '</div></div>' + noteBox() +
-      '<div class="sec"><div class="sec-head"><h2>الحساب</h2></div><div class="list">' +
-      '<button class="rowlink" id="logout" type="button"><span class="tx"><b>' +
-      (db.student.has_pass ? 'تسجيل الخروج' : 'حطّ باسورد الأول') + '</b><small>' +
-      (db.student.has_pass ? 'هيخرج من الجهاز ده — وهتحتاج الباسورد لو رجعت' : 'عشان تقدر ترجع لحسابك بعد ما تخرج') +
-      '</small></span></button>' +
-      '</div></div>' +
-      '<div class="sec center" style="padding-bottom:34px"><button class="btn ghost" id="reset" style="max-width:220px;margin:0 auto">امسح بيانات الجهاز</button>' +
-      (ownerOn() ? '<div style="margin-top:16px"><a href="#admin" class="muted" style="font-size:11.5px">لوحة صاحب الخطة</a></div>' : '') + '</div>';
+      pgCardHTML() + weeklyCard() + khatmaCard() + inviteCard();
+    return h;
+  }
+
+  function secView() {
+    var back = '<div class="backrow"><button class="back" data-secback="1">' + I.back + ' رجوع لأقسامي</button></div>';
+    var b = '';
+    if (S.sec === 'motivation') b = motivationView();
+    else if (S.sec === 'plan') b = planView();
+    else if (S.sec === 'sira') b = window.SIRA.html();
+    else if (S.sec === 'hadith') b = window.HADITH.html();
+    else if (S.sec === 'skills') b = skillsView();
+    else if (S.sec === 'guide') b = GUIDE.html(false);
+    return back + b;
+  }
+  function secBind() {
+    if (S.sec === 'motivation') bindMotivation();
+    else if (S.sec === 'sira') window.SIRA.bind();
+    else if (S.sec === 'hadith') window.HADITH.bind();
+    else if (S.sec === 'guide') GUIDE.bind(view.querySelector('.p90-guide'), false);
+    var bb = view.querySelector('[data-secback]');
+    if (bb) bb.addEventListener('click', function () { S.sec = null; S.mseg = 'secs'; render(); window.scrollTo(0, 0); });
   }
 
   var ADM = { step: 'gate', pin: '', rows: [], vers: null, av: null, today: '', student: null, days: [], openDay: null, blocks: null, slots: null, ramadan: null, err: '', pinSet: null, busy: false };
@@ -8031,9 +8089,10 @@ var P90_MC = 0;
   var ZG = [
     { id: 'morning', name: 'الصباح', key: 'adhkar_pm' },
     { id: 'evening', name: 'المساء', key: 'adhkar_ev' },
-    { id: 'sleep', name: 'النوم', key: 'adhkar_sleep' }
+    { id: 'sleep', name: 'النوم', key: 'adhkar_sleep' },
+    { id: 'prayer', name: 'بعد الصلاة', key: 'adhkar_pr' }
   ];
-  var ZG_KEYS = { adhkar_pm: 'morning', adhkar_ev: 'evening', adhkar_sleep: 'sleep' };
+  var ZG_KEYS = { adhkar_pm: 'morning', adhkar_ev: 'evening', adhkar_sleep: 'sleep', adhkar_pr: 'prayer' };
   function zkeyOf(g) { for (var i = 0; i < ZG.length; i++) if (ZG[i].id === g) return ZG[i].key; return null; }
   function zdata(g) { return (window.ADHKAR_DATA && window.ADHKAR_DATA[g]) || []; }
   function zarr(s, g) {
@@ -8320,12 +8379,18 @@ var P90_MC = 0;
       });
     });
     var back = document.getElementById('back');
-    if (back) back.addEventListener('click', function () { S.dayView = null; S.tab = 'plan'; render(); window.scrollTo(0, 0); });
+    if (back) back.addEventListener('click', function () { S.dayView = null; goTab('plan'); });
     Array.prototype.forEach.call(view.querySelectorAll('[data-month]'), function (b) {
       b.addEventListener('click', function () { S.month = +b.dataset.month; render(); });
     });
     Array.prototype.forEach.call(view.querySelectorAll('button[data-day]'), function (b) {
-      b.addEventListener('click', function () { S.dayView = b.dataset.day; S.tab = 'today'; render(); window.scrollTo(0, 0); });
+      b.addEventListener('click', function () { S.dayView = b.dataset.day; S.tab = 'today'; S.sec = null; render(); window.scrollTo(0, 0); });
+    });
+    Array.prototype.forEach.call(view.querySelectorAll('[data-mseg]'), function (b) {
+      b.addEventListener('click', function () { S.mseg = b.dataset.mseg; S.sec = null; render(); window.scrollTo(0, 0); });
+    });
+    Array.prototype.forEach.call(view.querySelectorAll('[data-sec]'), function (b) {
+      b.addEventListener('click', function () { S.sec = b.dataset.sec; S.mseg = 'secs'; render(); window.scrollTo(0, 0); });
     });
     Array.prototype.forEach.call(view.querySelectorAll('[data-holiday]'), function (b) {
       b.addEventListener('click', function () { setHoliday(b.dataset.holiday, !isHoliday(b.dataset.holiday)); render(); });
@@ -8334,7 +8399,7 @@ var P90_MC = 0;
       b.addEventListener('click', function () { S.field = +b.dataset.field; render(); });
     });
     Array.prototype.forEach.call(view.querySelectorAll('[data-goto]'), function (b) {
-      b.addEventListener('click', function (e) { e.preventDefault(); if (b.dataset.goto === 'quran') { rememberQuran(); MQ.startDay(b.dataset.qday,b.dataset.qward); } S.tab = b.dataset.goto; S.dayView = null; render(); window.scrollTo(0, 0); });
+      b.addEventListener('click', function (e) { e.preventDefault(); if (b.dataset.goto === 'quran') { rememberQuran(); MQ.startDay(b.dataset.qday,b.dataset.qward); } goTab(b.dataset.goto); });
     });
     Array.prototype.forEach.call(view.querySelectorAll('[data-zbox]'), function (b) {
       b.addEventListener('click', function (e) {
@@ -9044,9 +9109,17 @@ var P90_MC = 0;
       ' من غير إجابة. نزّلتهم كلهم تحت مع سؤال النهاردة — جاوب اللي تقدر عليه، ومفيش ضغط.</div></div>';
 
     h += mCard(cur);
+    var focus = (S.mday && S.mday !== cur && inPlan(S.mday)) ? S.mday : null;
+    if (focus) h += '<div class="backrow"><button class="back" data-mback="1">' + I.back + ' رجوع</button></div>' + mCard(focus);
     if (missed.length) {
-      h += '<div class="sec"><div class="sec-head"><h2>أيام فاتت</h2><span class="meta">' + ar(missed.length) + '</span></div></div>';
-      missed.forEach(function (s) { h += mCard(s); });
+      h += '<div class="sec"><div class="sec-head"><h2>أيام فاتت</h2><span class="meta">' + ar(missed.length) + ' · افتح اليوم اللي تحبه</span></div><div class="list">' +
+        missed.map(function (s) {
+          var a = (M.ans[s] || '').replace(/\s+/g, ' ');
+          var sub = a ? a.slice(0, 44) + (a.length > 44 ? '…' : '') : (M.skip[s] ? 'عدّيته' : 'مستني إجابتك');
+          return '<button class="rowlink" type="button" data-mopen="' + s + '"><span class="ico">' + I.spark + '</span>' +
+            '<span class="tx"><b>اليوم ' + ar(dayNum(s)) + '</b><small>' + longDate(s).replace(/ \d{4}$/, '') + ' · ' + sub + '</small></span>' +
+            '<span class="go">' + I.back + '</span></button>';
+        }).join('') + '</div></div>';
     }
 
     h += '<div class="sec"><div class="sec-head"><h2>السجل</h2><span class="meta">' + ar(answeredDays().length) + ' من ' + ar(LAST) + '</span></div></div>';
@@ -9167,6 +9240,11 @@ var P90_MC = 0;
         Notification.requestPermission().then(function () { render(); }).catch(function () {});
       }
     });
+    Array.prototype.forEach.call(view.querySelectorAll('[data-mopen]'), function (b) {
+      b.addEventListener('click', function () { S.mday = b.dataset.mopen; render(); window.scrollTo(0, 0); });
+    });
+    var mbk = view.querySelector('[data-mback]');
+    if (mbk) mbk.addEventListener('click', function () { S.mday = null; render(); window.scrollTo(0, 0); });
     var tb = document.getElementById('testNotif');
     if (tb) tb.addEventListener('click', testNotif);
     if (S.mday) { var go = S.mday; S.mday = null; scrollToDay(go); }
@@ -9192,7 +9270,7 @@ var P90_MC = 0;
     return null;
   }
   function openQuizSub(sub) {
-    S.inbox = false; S.admin = false; S.tab = 'feed'; FD.sub = sub;
+    S.inbox = false; S.admin = false; S.tab = 'feed'; S.sec = null; S.mseg = null; FD.sub = sub;
     QZ.bank = sub === 'quiz' ? 'legends' : 'daily';
     QZ.screen = 'day'; QZ.st = null; QZ.dayData = null;
     try { location.hash = ''; } catch (e) {}
@@ -9214,7 +9292,7 @@ var P90_MC = 0;
     var s = hashDay();
     var wantMot = (location.hash || '') === '#motivation';
     if (!s && !wantMot) return false;
-    S.tab = 'motivation'; S.dayView = null; S.admin = false;
+    S.tab = 'me'; S.sec = 'motivation'; S.mseg = 'secs'; S.dayView = null; S.admin = false;
     S.mday = (s && inPlan(s)) ? s : null;
     return true;
   }
@@ -9760,12 +9838,15 @@ var P90_MC = 0;
   function fdReady() { return Sync.on() && !!db.token; }
 
   function fdFeedBody() {
-    return '<div id="qz-rk-slot">' + qzRankCard() + '</div>' +
-      qzBoard() + qzPlanCard() + qzD90Card() + '<div class="fd-comp" id="fd-comp">' + fdCompInner() + '</div>' +
+    return '<div class="fd-comp" id="fd-comp">' + fdCompInner() + '</div>' +
       '<div id="fd-list"></div><div id="fd-foot"></div>';
   }
+  function fdLeadBody() {
+    return '<div id="qz-rk-slot">' + qzRankCard() + '</div>' +
+      qzBoard() + qzPlanCard() + qzD90Card();
+  }
   function fdTabsHTML() {
-    var T = [['feed', 'الفيد'], ['today', 'أسئلة اليوم'], ['quiz', 'الأساطير'], ['prog', 'نقطي']];
+    var T = [['feed', 'الفيد'], ['today', 'أسئلة اليوم'], ['lead', 'المتصدّرين'], ['quiz', 'الأساطير'], ['prog', 'نقطي']];
     return '<div class="fd-tabs">' + T.map(function (t) {
       return '<button data-fd="sub" data-s="' + t[0] + '" aria-selected="' + (FD.sub === t[0]) + '">' + t[1] + '</button>';
     }).join('') + '</div>';
@@ -9789,7 +9870,7 @@ var P90_MC = 0;
     }
     return '<div class="sec" style="padding-top:10px"><div class="sec-head"><h2>المجتمع</h2>' +
       (FD.sub === 'feed' ? '<button class="meta" data-fd="refresh" style="color:var(--emerald)">تحديث</button>' : '') + '</div></div>' +
-      fdTabsHTML() + (FD.sub === 'feed' ? fdFeedBody() : (FD.sub === 'today' || FD.sub === 'quiz') ? qzDayHTML() : qzProgHTML());
+      fdTabsHTML() + (FD.sub === 'feed' ? fdFeedBody() : FD.sub === 'lead' ? fdLeadBody() : (FD.sub === 'today' || FD.sub === 'quiz') ? qzDayHTML() : qzProgHTML());
   }
   function fdChrome() {
     var hide = fdReady() && QZ.screen === 'q';
@@ -9800,7 +9881,8 @@ var P90_MC = 0;
   function fdBind() {
     if (!fdReady()) return;
     if (QZ.screen === 'q' || QZ.screen === 'ready' || QZ.screen === 'res' || QZ.screen === 'lost') return;
-    if (FD.sub === 'feed') { bindFeed(); qzLoadTop(); qzLoadRank(); qzLoadD90(); }
+    if (FD.sub === 'feed') { bindFeed(); }
+    else if (FD.sub === 'lead') { qzLoadTop(); qzLoadRank(); qzLoadD90(); }
     else qzBind();
   }
   function fdPaint() {
@@ -11072,7 +11154,7 @@ var P90_MC = 0;
 
   function settingsView() {
     var st = ntfStatus(), bat = batteryState();
-    var h = '<div class="backrow"><button class="back" data-stclose="1">' + I.back + ' رجوع</button></div>';
+    var h = S.set ? '<div class="backrow"><button class="back" data-stclose="1">' + I.back + ' رجوع</button></div>' : '';
     h += themeCardHTML();
     h += cityCardHTML();
     h += '<div class="sec" style="padding-top:6px"><div class="sec-head"><h2>الإعدادات</h2>' +
@@ -11080,6 +11162,7 @@ var P90_MC = 0;
     h += '<div id="stSlot"></div></div>';
 
     h += '<div class="sec"><div class="sec-head"><h2>مواعيدك</h2></div><div class="list">' +
+      '<button class="rowlink" data-slots="1"><span class="ico">' + I.cal + '</span><span class="tx"><b>المواعيد الثابتة</b><small>' + slotsCount(db.slots) + '</small></span><span class="go">' + I.back + '</span></button>' +
       '<button class="rowlink" data-exams="1"><span class="ico">' + I.cal + '</span><span class="tx"><b>مواعيد امتحاناتك</b><small>' + examsStatus() + '</small></span><span class="go">' + I.back + '</span></button>' +
       '</div></div>';
 
@@ -11096,6 +11179,7 @@ var P90_MC = 0;
       '<span class="ico">' + PRIV_ICO + '</span><span class="tx"><b>الخصوصية والشروط</b>' +
       '<small>إيه البيانات اللي بتتجمع، ومين بيشوفها، وإزاي تمسحها</small></span>' +
       '<span class="go">' + I.out + '</span></a></div>';
+    h += apkCard() + soundCard() + setLinkHTML() + noteBox();
     return h;
   }
 
@@ -11401,14 +11485,13 @@ var P90_MC = 0;
     render();
   }
   function openQuiz() {
-    S.admin = false; S.set = false; S.dayView = null; S.adhDay = null; S.tab = 'feed';
+    S.admin = false; S.set = false; S.dayView = null; S.adhDay = null; S.tab = 'feed'; S.sec = null; S.mseg = null;
     FD.sub = 'quiz'; QZ.screen = 'day'; QZ.err = '';
     render(); window.scrollTo(0, 0);
   }
   function openTabHash(t) {
-    S.admin = false; S.set = false; S.dayView = null; S.adhDay = null; S.tab = t;
     if (t === 'adhkar' && !S.adh) S.adh = 'morning';
-    render(); window.scrollTo(0, 0);
+    goTab(t);
   }
   window.__p90go = openTabHash;
   function openWorkoutHash() {
@@ -19030,5 +19113,157 @@ html.dark .nb-ic{background:rgba(105,223,183,.14);color:#69DFB7}
 .lbr2 .md svg{display:block}
 .lbr2 .pt{font-size:12px;font-weight:600;color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
 .lgb-note{font-size:10.5px;color:var(--muted);margin:10px 2px 0;line-height:1.75}
-</style></body>
+</style><style id="p90-ia">
+:root{--navh:52px}
+@media(max-width:580px){:root{--navh:56px}}
+#tabbar.tabbar{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+#tabbar.tabbar>button{grid-column:auto!important;font-size:10px;padding:3px 0;gap:3px}
+#tabbar.tabbar>button svg{width:19px;height:19px}
+.sec-head h2{font-family:var(--font-display);font-size:22px;line-height:1.25}
+.sec-head .meta{font-size:12px}
+.task .t{font-size:15px}
+.task .s{font-size:13px}
+.rowlink .tx b{font-size:15px}
+.rowlink .tx small{font-size:13px}
+.hero-hijri{font-size:30px}
+.ringwrap{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:4px}
+.rlab{font-size:11px;color:var(--muted)}
+.ghostpill{font-size:12px;color:var(--emerald);border:1px solid rgba(15,122,95,.32);background:rgba(15,122,95,.06);border-radius:999px;padding:4px 10px}
+.list>.mqlink{margin:0;border-radius:0;border:0;border-bottom:1px solid rgba(12,65,55,.075);box-shadow:none;background:transparent}
+.list>.mqlink:last-child{border-bottom:0}
+.qmini{width:30px;height:30px;border-radius:9px;border:1px solid rgba(12,65,55,.18);background:#fff;color:var(--ink);font-size:16px;line-height:1;display:grid;place-items:center}
+.qmini[disabled]{opacity:.4}
+.qstep{display:flex;gap:6px;flex:0 0 auto}
+.me-seg{display:flex;gap:4px;background:rgba(15,122,95,.10);border-radius:13px;padding:4px;margin:0 18px 14px}
+.me-seg button{flex:1;text-align:center;font-size:12.5px;color:var(--muted);padding:8px 0;border-radius:9px;border:0;background:transparent}
+.me-seg button[aria-selected="true"]{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(12,65,55,.14)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:0 18px;direction:rtl}
+.cal .cw{text-align:center;font-size:10.5px;color:var(--muted);padding-bottom:2px}
+.cal .cd{position:relative;aspect-ratio:1/1;border-radius:12px;border:1px solid rgba(12,65,55,.12);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0}
+.cal .cd b{font-size:13px;color:var(--ink);font-weight:600}
+.cal .cd small{font-size:9px;color:var(--muted)}
+.cal .cd i{position:absolute;bottom:5px;width:4px;height:4px;border-radius:50%;background:transparent}
+.cal .cd.full i{background:var(--emerald)}
+.cal .cd.part i{background:#E0BE86}
+.cal .cd.today{border-color:var(--emerald);box-shadow:0 0 0 2px rgba(15,122,95,.14)}
+.cal .cd.empty{border:0;background:transparent}
+.cal-legend{display:flex;gap:14px;justify-content:center;margin:12px 18px 0;font-size:11px;color:var(--muted)}
+.cal-legend span{display:inline-flex;align-items:center;gap:5px}
+.cal-legend i{width:6px;height:6px;border-radius:50%}
+.zklist{padding:12px 18px 0;gap:8px}
+.zk{padding:11px 13px;border-radius:16px}
+.zk .tx{font-size:14px;line-height:1.72}
+.zk .nt{font-size:12.5px;line-height:1.6}
+.zk .hd{font-size:15px;margin-bottom:5px}
+.zk .ft{margin-top:7px}
+
+/* شريط المجتمع: ٥ شرائح في صف واحد */
+.fd-tabs{gap:6px;padding:2px 18px 6px}
+.fd-tabs button{padding:7px 9px;font-size:11.5px}
+/* شارة «أنا» فوق الأيقونة */
+#tabbar.tabbar>button{position:relative}
+#tabbar.tabbar .tbadge{position:absolute;top:1px;left:10px;margin-left:0;min-width:14px;height:14px;line-height:14px;font-size:9px;padding:0 3px}
+</style>
+<script>
+/* أذكار بعد الصلاة المفروضة.
+   الأدعية والأذكار: نص حرف حرف من صورة «الأذكار بعد الصلوات المفروضة» اللي بعتها أدهم.
+   آية الكرسي والسور التلاتة: بالرسم العثماني من نفس مصدر المصحف اللي جوه التطبيق
+   (نفس نص #mqText) عشان يبقى فيه اتساق بين تاب الأذكار وتاب المصحف.
+   العدّادات شغالة زي باقي الأذكار. */
+(function () {
+  if (!window.ADHKAR_DATA) return;
+  window.ADHKAR_DATA.prayer = [
+ {
+  "hd": "أستغفر الله",
+  "t": "أستغفر الله، أستغفر الله، أستغفر الله. اللهم أنت السلام، ومنك السلام، تباركت يا ذا الجلال والإكرام.",
+  "c": 1
+ },
+ {
+  "hd": "لا إله إلا الله وحده",
+  "t": "لا إله إلا الله وحده لا شريك له، له الملك وله الحمد، وهو على كل شيء قدير، اللهم لا مانع لما أعطيت، ولا معطي لما منعت، ولا ينفع ذا الجد منك الجد.",
+  "c": 1
+ },
+ {
+  "hd": "لا إله إلا الله وحده (٢)",
+  "t": "لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير، لا حول ولا قوة إلا بالله، لا إله إلا الله، ولا نعبد إلا إياه، له النعمة وله الفضل وله الثناء الحسن، لا إله إلا الله مخلصين له الدين ولو كره الكافرون.",
+  "c": 1
+ },
+ {
+  "hd": "سبحان الله",
+  "t": "٣٣ مرة",
+  "c": 33
+ },
+ {
+  "hd": "الحمد لله",
+  "t": "٣٣ مرة",
+  "c": 33
+ },
+ {
+  "hd": "الله أكبر",
+  "t": "٣٣ مرة",
+  "c": 33
+ },
+ {
+  "hd": "لا إله إلا الله وحده (٣)",
+  "t": "لا إله إلا الله وحده لا شريك له، له الملك وله الحمد، وهو على كل شيء قدير.",
+  "nt": "وهو اللي بيكمّل المية",
+  "c": 1
+ },
+ {
+  "hd": "لا إله إلا الله وحده (٤)",
+  "t": "لا إله إلا الله وحده لا شريك له، له الملك وله الحمد، يحيي ويميت وهو على كل شيء قدير.",
+  "nt": "عشر مرات بعد المغرب والفجر",
+  "c": 10
+ },
+ {
+  "hd": "آية الكرسي",
+  "t": "أعوذ بالله من الشيطان الرجيم<br>ٱللَّهُ لَآ إِلَـٰهَ إِلَّا هُوَ ٱلْحَىُّ ٱلْقَيُّومُ ۚ لَا تَأْخُذُهُۥ سِنَةٌ وَلَا نَوْمٌ ۚ لَّهُۥ مَا فِى ٱلسَّمَـٰوَٰتِ وَمَا فِى ٱلْأَرْضِ ۗ مَن ذَا ٱلَّذِى يَشْفَعُ عِندَهُۥٓ إِلَّا بِإِذْنِهِۦ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَىْءٍ مِّنْ عِلْمِهِۦٓ إِلَّا بِمَا شَآءَ ۚ وَسِعَ كُرْسِيُّهُ ٱلسَّمَـٰوَٰتِ وَٱلْأَرْضَ ۖ وَلَا يَـُٔودُهُۥ حِفْظُهُمَا ۚ وَهُوَ ٱلْعَلِىُّ ٱلْعَظِيمُ",
+  "nt": "[آية الكرسي - البقرة ٢٥٥]",
+  "c": 1
+ },
+ {
+  "hd": "سورة الإخلاص",
+  "t": "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ قُلْ هُوَ ٱللَّهُ أَحَدٌ ٱللَّهُ ٱلصَّمَدُ لَمْ يَلِدْ وَلَمْ يُولَدْ وَلَمْ يَكُن لَّهُۥ كُفُوًا أَحَدٌۢ",
+  "nt": "مرة بعد كل صلاة · ٣ مرات بعد صلاتي الفجر والمغرب",
+  "c": 3
+ },
+ {
+  "hd": "سورة الفلق",
+  "t": "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ قُلْ أَعُوذُ بِرَبِّ ٱلْفَلَقِ مِن شَرِّ مَا خَلَقَ وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ وَمِن شَرِّ ٱلنَّفَّـٰثَـٰتِ فِى ٱلْعُقَدِ وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ",
+  "nt": "مرة بعد كل صلاة · ٣ مرات بعد صلاتي الفجر والمغرب",
+  "c": 3
+ },
+ {
+  "hd": "سورة الناس",
+  "t": "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ قُلْ أَعُوذُ بِرَبِّ ٱلنَّاسِ مَلِكِ ٱلنَّاسِ إِلَـٰهِ ٱلنَّاسِ مِن شَرِّ ٱلْوَسْوَاسِ ٱلْخَنَّاسِ ٱلَّذِى يُوَسْوِسُ فِى صُدُورِ ٱلنَّاسِ مِنَ ٱلْجِنَّةِ وَٱلنَّاسِ",
+  "nt": "مرة بعد كل صلاة · ٣ مرات بعد صلاتي الفجر والمغرب",
+  "c": 3
+ },
+ {
+  "hd": "اللهم إني أسألك",
+  "t": "اللهم إني أسألك علما نافعا، ورزقا طيبا، وعملا متقبلا",
+  "nt": "بعد السلام في الفجر",
+  "c": 1
+ },
+ {
+  "hd": "اللهم أعني",
+  "t": "اللهم أعني على ذكرك، وشكرك، وحسن عبادتك",
+  "nt": "سبع مرات بعد صلاتي الفجر والمغرب",
+  "c": 7
+ },
+ {
+  "hd": "اللهم أجرني من النار",
+  "t": "اللهم أجرني من النار",
+  "nt": "سبع مرات بعد صلاتي الفجر والمغرب",
+  "c": 7
+ },
+ {
+  "hd": "ابن القيم",
+  "t": "يقول ابن القيم رحمة الله: «إذا أحبَّ الله عبدًا اصطنعه لنفسه؛ واجتباه لمحبته، واستخلصه لعبادته، فشغله همّةً به، ولسانه بذكره، وجوارحه بخدمته»",
+  "c": 1
+ }
+];
+})();
+</script>
+</body>
 </html>
