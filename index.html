@@ -4828,6 +4828,12 @@ var Sync = (function () {
       })
       .catch(function () { cb('مفيش نت — جرّب تاني بعد شوية'); });
   }
+  function logout(cb) {
+    if (!on() || !db().token) return cb(false);
+    rpc('student_logout', { p_token: db().token }).then(function (r) {
+      cb(!!(r && r.status === 'ok'));
+    }).catch(function () { cb(false); });
+  }
   function setPass(pass, cb) {
     if (!on()) return cb(null, null);
     rpc('student_set_pass', { p_token: db().token, p_password: pass || '' })
@@ -4877,6 +4883,7 @@ var Sync = (function () {
       if (!db().student) db().student = { name: res.name || 'طالب', phone: res.phone || '', since: '' };
       db().student.name = res.name || db().student.name;
       db().student.display_name = res.display_name || res.name || db().student.name;
+      db().student.has_pass = !!res.has_pass;
       db().student.phone = res.phone || db().student.phone;
       // المواعيد الثابتة: الداتابيز هي الأصل. لو العمود لسه مش موجود (السكربت
       // ما اتشغّلش) منلمسش حاجة، ولو الداتابيز فاضية تمامًا بنرفع اللي على الجهاز مرة واحدة.
@@ -4998,7 +5005,7 @@ var Sync = (function () {
   return {
     on: on, attach: attach, register: register, pull: pull,
     identNorm: identNorm, identOk: identOk, login: login, signup: signup,
-    setPass: setPass, claim: claim, passState: passState, adminSetPass: adminSetPass,
+    setPass: setPass, logout: logout, claim: claim, passState: passState, adminSetPass: adminSetPass,
     pushCheck: pushCheck, pushPages: pushPages, flush: flush,
     adoptSlots: adoptSlots, saveSlots: saveSlots,
     adminPinSet: adminPinSet, adminBootstrap: adminBootstrap, adminList: adminList,
@@ -7489,6 +7496,12 @@ var P90_MC = 0;
       '<a class="rowlink" href="' + COURSE2 + '" target="_blank" rel="noopener"><span class="ico">' + C2_ICO + '</span><span class="tx"><b>دورة الاستعداد لرمضان — عالسكة</b><small>' + course2Label() + (course2Active(t) ? ' · شغّالة دلوقتي' : '') + '</small></span><span class="go">' + I.out + '</span></a>' +
       '<a class="rowlink" href="' + appLink(PKG_IQRA, IQRA) + '" target="_blank" rel="noopener"><span class="ico">' + I.book + '</span><span class="tx"><b>تطبيق القرآن</b><small>حفظ ومراجعة</small></span><span class="go">' + I.out + '</span></a>' +
       '</div></div>' + noteBox() +
+      '<div class="sec"><div class="sec-head"><h2>الحساب</h2></div><div class="list">' +
+      '<button class="rowlink" id="logout" type="button"><span class="tx"><b>' +
+      (db.student.has_pass ? 'تسجيل الخروج' : 'حطّ باسورد الأول') + '</b><small>' +
+      (db.student.has_pass ? 'هيخرج من الجهاز ده — وهتحتاج الباسورد لو رجعت' : 'عشان تقدر ترجع لحسابك بعد ما تخرج') +
+      '</small></span></button>' +
+      '</div></div>' +
       '<div class="sec center" style="padding-bottom:34px"><button class="btn ghost" id="reset" style="max-width:220px;margin:0 auto">امسح بيانات الجهاز</button>' +
       (ownerOn() ? '<div style="margin-top:16px"><a href="#admin" class="muted" style="font-size:11.5px">لوحة صاحب الخطة</a></div>' : '') + '</div>';
   }
@@ -8181,6 +8194,25 @@ var P90_MC = 0;
     var r = document.getElementById('reset');
     if (r) r.addEventListener('click', function () {
       if (confirm('هتتمسح بيانات الجهاز كلها. متأكد؟')) { db = { student: null, ticks: {}, pages: {} }; save(); mode = 'new'; render(); }
+    });
+    var lo = document.getElementById('logout');
+    if (lo) lo.addEventListener('click', function () {
+      if (!db.student || !db.student.has_pass) {
+        var np = prompt('حطّ باسورد الأول عشان تقدر ترجع لحسابك بعد ما تخرج. اكتب باسورد جديد (٦ حروف أو أرقام على الأقل):');
+        if (!np) return;
+        Sync.setPass(np, function (m) {
+          if (m) { alert(m); return; }
+          db.student.has_pass = true; save();
+          alert('اتحفظ. دلوقتي تقدر تخرج وتدخل تاني بالباسورد.');
+          render();
+        });
+        return;
+      }
+      if (!confirm('هتخرج من حسابك على الجهاز ده، وهتحتاج الباسورد عشان تدخل تاني. متأكد؟')) return;
+      Sync.logout(function (ok) {
+        if (!ok) { alert('مش عارف أخرج دلوقتي — اتأكد من النت وجرّب تاني.'); return; }
+        db = { student: null, ticks: {}, pages: {} }; save(); mode = 'new'; render();
+      });
     });
     var mab = document.getElementById('me-avbtn');
     if (mab) mab.addEventListener('click', meAvatarPick);
