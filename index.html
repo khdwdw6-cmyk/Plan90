@@ -8193,7 +8193,16 @@ var P90_MC = 0;
     if (ix) ix.addEventListener('click', function () { try { localStorage.setItem('plan90.hint', '1'); } catch (e) {} var el = document.getElementById('install'); if (el) el.remove(); });
     var r = document.getElementById('reset');
     if (r) r.addEventListener('click', function () {
-      if (confirm('هتتمسح بيانات الجهاز كلها. متأكد؟')) { db = { student: null, ticks: {}, pages: {} }; save(); mode = 'new'; render(); }
+      if (!confirm('هتخرج وتمسح بيانات الجهاز. هتحتاج الباسورد لو رجعت. متأكد؟')) return;
+      var wipe = function () { db = { student: null, ticks: {}, pages: {} }; save(); mode = 'new'; render(); };
+      if (db && db.token) {
+        Sync.logout(function (ok) {
+          if (!ok) { alert('مش عارف أبطّل الجلسة دلوقتي — اتأكد من النت وجرّب تاني.'); return; }
+          wipe();
+        });
+        return;
+      }
+      wipe();
     });
     var lo = document.getElementById('logout');
     if (lo) lo.addEventListener('click', function () {
