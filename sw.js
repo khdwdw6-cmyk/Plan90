@@ -8,7 +8,7 @@
    ========================================================================== */
 'use strict';
 
-var VERSION = 'plan90-v8-2026-12-12-invite';
+var VERSION = 'plan90-v8-2026-12-12-mqfit';
 var CORE = [
   './',
   './index.html',
