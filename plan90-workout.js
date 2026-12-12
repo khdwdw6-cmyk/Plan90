@@ -17,8 +17,8 @@ var POSES = {
   wide_pushup: '<path class="gnd" d="M6 89H114"/><path class="b" d="M40 62 72 70"/><path class="l" d="M72 70 90 79 104 87"/><circle class="h" cx="26" cy="57" r="8.5"/><path class="acc" d="M40 62 32 74 24 87"/>',
   wall_pushup: '<path class="gnd" d="M6 89H114"/><path class="gnd" d="M104 8V92"/><path class="b" d="M54 34 52 62"/><path class="l" d="M52 62 52 88 64 88"/><circle class="h" cx="54" cy="24" r="8.5"/><path class="acc" d="M54 34 76 32 98 36"/>',
   incline: '<path class="gnd" d="M6 89H114"/><path class="gnd" d="M84 62H114V90"/><path class="b" d="M60 60 34 72"/><path class="l" d="M34 72 18 80 8 87"/><circle class="h" cx="67" cy="50" r="8.5"/><path class="acc" d="M60 60 78 58 94 62"/>',
-  palm_press: '<path class="b" d="M60 28 60 58"/><path class="l" d="M60 58 50 74 46 88"/><path class="l" d="M60 58 70 74 74 88"/><circle class="h" cx="60" cy="18" r="8.5"/><path class="acc" d="M48 36 54 46 60 50"/><path class="acc" d="M72 36 66 46 60 50"/>',
-  floor_fly: '<path class="b" d="M60 26 60 62"/><path class="l" d="M60 62 50 76 46 88"/><path class="l" d="M60 62 70 76 74 88"/><circle class="h" cx="60" cy="16" r="8.5"/><path class="acc" d="M54 32 36 38 18 40"/><path class="l" d="M66 32 84 38 102 40"/>',
+  palm_press: '<path class="gnd" d="M6 89H114"/><path class="b" d="M60 28 60 58"/><path class="l" d="M60 58 50 74 46 88"/><path class="l" d="M60 58 70 74 74 88"/><circle class="h" cx="60" cy="18" r="8.5"/><path class="acc" d="M48 36 54 46 60 50"/><path class="acc" d="M72 36 66 46 60 50"/>',
+  floor_fly: '<path class="gnd" d="M6 89H114"/><path class="b" d="M42 82 74 86"/><circle class="h" cx="34" cy="80" r="8.5"/><path class="l" d="M74 86 86 64 94 88"/><path class="l" d="M94 88 104 89"/><path class="acc" d="M42 82 52 64 48 46"/><path class="l" d="M44 82 62 66 60 48"/>',
   plank: '<path class="gnd" d="M6 89H114"/><path class="b" d="M34 62 68 68"/><path class="l" d="M68 68 86 78 102 87"/><circle class="h" cx="24" cy="58" r="8.5"/><path class="acc" d="M34 62 30 87"/><path class="acc" d="M30 87H44"/>',
   plank_updown: '<path class="gnd" d="M6 89H114"/><path class="b" d="M34 62 68 68"/><path class="l" d="M68 68 86 78 102 87"/><circle class="h" cx="24" cy="58" r="8.5"/><path class="l" d="M34 62 30 87"/><path class="acc" d="M34 62 44 44 52 40"/>',
   crunch: '<path class="gnd" d="M6 89H114"/><path class="b" d="M38 68 72 84"/><path class="l" d="M72 84 88 62 100 84"/><path class="l" d="M100 84 108 86"/><circle class="h" cx="28" cy="60" r="8.5"/><path class="acc" d="M38 68 30 60 24 56"/>',
@@ -42,7 +42,7 @@ var POSES = {
   lunge: '<path class="gnd" d="M6 89H114"/><path class="b" d="M48 28 50 52"/><path class="l" d="M50 52 32 62 28 87"/><path class="l" d="M28 87H42"/><path class="l" d="M50 52 72 74 90 87"/><path class="l" d="M90 87 102 86"/><circle class="h" cx="48" cy="18" r="8.5"/><path class="acc" d="M48 34 60 40 70 44"/>',
   step_up: '<path class="gnd" d="M6 89H114"/><path class="gnd" d="M74 64H114V90"/><path class="b" d="M52 28 56 52"/><path class="l" d="M56 52 78 56 84 64"/><path class="l" d="M56 52 50 72 46 88"/><circle class="h" cx="52" cy="18" r="8.5"/><path class="acc" d="M56 34 68 40 78 44"/>',
   dip: '<path class="gnd" d="M6 89H114"/><path class="gnd" d="M78 68H114V90"/><path class="b" d="M54 44 58 66"/><path class="l" d="M58 66 34 70 36 86"/><path class="l" d="M36 86H48"/><circle class="h" cx="48" cy="34" r="8.5"/><path class="acc" d="M54 44 66 58 84 68"/>',
-  arm_circle: '<path class="b" d="M60 26 60 56"/><path class="l" d="M60 56 48 72 40 88"/><path class="l" d="M60 56 72 72 80 88"/><circle class="h" cx="60" cy="16" r="8.5"/><path class="acc" d="M54 34 36 40 20 42"/><path class="l" d="M66 34 84 40 100 42"/><path class="acc dash" d="M20 42a17 17 0 0 1 8-15"/><path class="l dash" d="M100 42a17 17 0 0 0-8-15"/>',
+  arm_circle: '<path class="gnd" d="M6 89H114"/><path class="b" d="M60 26 60 56"/><path class="l" d="M60 56 48 72 40 88"/><path class="l" d="M60 56 72 72 80 88"/><circle class="h" cx="60" cy="16" r="8.5"/><path class="acc" d="M54 34 36 40 20 42"/><path class="l" d="M66 34 84 40 100 42"/><path class="acc dash" d="M20 42a17 17 0 0 1 8-15"/><path class="l dash" d="M100 42a17 17 0 0 0-8-15"/>',
   pike: '<path class="gnd" d="M6 89H114"/><path class="b" d="M40 62 62 42"/><path class="l" d="M62 42 88 68 100 87"/><path class="l" d="M26 87 40 62"/><circle class="h" cx="34" cy="70" r="8.5"/><path class="acc" d="M26 87 36 66"/>',
   bear: '<path class="gnd" d="M6 89H114"/><path class="b" d="M34 68 66 62"/><path class="l" d="M66 62 72 78 78 87"/><path class="l" d="M30 87 34 68"/><circle class="h" cx="26" cy="62" r="8.5"/><path class="acc" d="M30 87 44 70"/>',
   jack: '<path class="gnd" d="M6 89H114"/><path class="b" d="M60 24 60 54"/><path class="l" d="M60 54 46 70 34 88"/><circle class="h" cx="60" cy="14" r="8.5"/><path class="acc" d="M56 32 44 20 32 8"/><path class="l" d="M64 32 76 20 88 8"/><path class="acc" d="M60 54 74 70 86 88"/>',
@@ -143,10 +143,35 @@ var WO_IMG = {
   "full-adv-5": "full-adv-5-jump_squat.webp",
 };
 function poseKey(muscle, level, idx) { return muscle + '-' + level + '-' + idx; }
+/* خرائط وضعيات قسم النساء: كل تمرين -> مفتاح الرسمة المحايدة */
+var WO_SIL = null;
+function silMap() {
+  if (WO_SIL) return WO_SIL;
+  WO_SIL = {};
+  try {
+    WO_DATA_F.muscles.forEach(function (mu) {
+      Object.keys(mu.ex).forEach(function (lv) {
+        mu.ex[lv].forEach(function (e, i) {
+          WO_SIL[mu.id + '-' + lv + '-' + (i + 1)] = e.p || mu.pose;
+        });
+      });
+    });
+  } catch (err) {}
+  return WO_SIL;
+}
 function poseImg(muscle, level, idx, cls) {
+  if (window.__p90gender === 'f') {
+    var k = poseKey(muscle, level, idx);
+    return poseSil(silMap()[k] || 'plank', cls);
+  }
   var f = WO_IMG[poseKey(muscle, level, idx)];
   if (!f) return poseFig('plank', cls);
   return '<img class="' + (cls || '') + '" src="workout/' + f + '" alt="" width="400" height="480" loading="lazy" decoding="async">';
+}
+/* سيلويت محايد: جسم واحد بلون واحد، من غير أي تفاصيل تشريحية */
+function poseSil(id, cls) {
+  var body = POSES[id] || POSES.plank;
+  return '<svg class="sil ' + (cls || '') + '" viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
 }
 function poseFig(id, cls) {
   var body = POSES[id] || POSES.plank;
