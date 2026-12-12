@@ -4818,7 +4818,7 @@ var Sync = (function () {
   }
   function signup(name, ident, pass, cb) {
     if (!on()) return cb(null, null);
-    rpc('student_register_v2', { p_name: name || '', p_identifier: ident.value, p_password: pass || '' })
+    rpc('student_register_v3', { p_name: name || '', p_identifier: ident.value, p_password: pass || '', p_gender: (window.__signupGender || null) })
       .then(function (res) {
         if (res.status === 'ok') { db().token = res.token; save(); return cb(null, res); }
         if (res.status === 'exists') return cb('الرقم أو الإيميل ده متسجل قبل كده — ادخل بيه.');
@@ -4837,6 +4837,11 @@ var Sync = (function () {
   }
   function emailVerify(email, code, cb) {
     rpc('email_verify_code', { p_token: db().token, p_email: email || '', p_code: code || '' })
+      .then(function (r) { cb(r && r.status === 'ok' ? null : ((r && r.status) || 'error'), r); })
+      .catch(function () { cb('error'); });
+  }
+  function setGender(g, cb) {
+    rpc('profile_set_gender', { p_token: db().token, p_gender: g || '' })
       .then(function (r) { cb(r && r.status === 'ok' ? null : ((r && r.status) || 'error'), r); })
       .catch(function () { cb('error'); });
   }
@@ -4904,6 +4909,8 @@ var Sync = (function () {
       db().student.email = res.email || '';
       db().student.email_verified = !!res.email_verified;
       db().needsProfile = !!res.needs_profile;
+      db().student.gender = res.gender || '';
+      db().needsGender = !!res.needs_gender;
       db().student.phone = res.phone || db().student.phone;
       // المواعيد الثابتة: الداتابيز هي الأصل. لو العمود لسه مش موجود (السكربت
       // ما اتشغّلش) منلمسش حاجة، ولو الداتابيز فاضية تمامًا بنرفع اللي على الجهاز مرة واحدة.
@@ -5025,7 +5032,7 @@ var Sync = (function () {
   return {
     on: on, attach: attach, register: register, pull: pull,
     identNorm: identNorm, identOk: identOk, login: login, signup: signup,
-    setPass: setPass, logout: logout, emailRequest: emailRequest, emailVerify: emailVerify, setPhone: setPhone, claim: claim, passState: passState, adminSetPass: adminSetPass,
+    setPass: setPass, logout: logout, emailRequest: emailRequest, emailVerify: emailVerify, setPhone: setPhone, setGender: setGender, claim: claim, passState: passState, adminSetPass: adminSetPass,
     pushCheck: pushCheck, pushPages: pushPages, flush: flush,
     adoptSlots: adoptSlots, saveSlots: saveSlots,
     adminPinSet: adminPinSet, adminBootstrap: adminBootstrap, adminList: adminList,
@@ -6475,7 +6482,7 @@ var MQ=(function(){
     if (S.admin) { tabbar.style.display = 'none'; topbar.innerHTML = ''; view.innerHTML = adminView(); bindAdmin(); return; }
     if (legacy && legacy.forced) { tabbar.style.display = 'none'; topbar.innerHTML = ''; view.innerHTML = loginView(); bindLogin(); return; }
     if (!db.student || window.__p90gate) { tabbar.style.display = 'none'; topbar.innerHTML = ''; view.innerHTML = loginView(); bindLogin(); return; }
-    if (!S.admin && (db.needsProfile || /[?&]gate=1/.test(location.search))) { tabbar.style.display = 'none'; topbar.innerHTML = ''; view.innerHTML = completeProfileView(); bindCompleteProfile(); return; }
+    if (!S.admin && (db.needsProfile || db.needsGender || /[?&]gate=1/.test(location.search))) { tabbar.style.display = 'none'; topbar.innerHTML = ''; view.innerHTML = completeProfileView(); bindCompleteProfile(); return; }
     if (!S.slots && !db.slotsAsked) S.slots = 'onboard';
     if (S.slots === 'exams') { tabbar.style.display = 'none'; topbar.innerHTML = ''; view.innerHTML = examsView(); bindExams(); return; }
     if (S.slots) { tabbar.style.display = 'none'; topbar.innerHTML = ''; view.innerHTML = slotsView(S.slots); bindSlots(); return; }
@@ -6491,7 +6498,7 @@ var MQ=(function(){
     else if (S.tab === 'plan') view.innerHTML = planView();
     else if (S.tab === 'adhkar') { if (!S.adhDay) S.adhDay = S.dayView || todayISO(); view.innerHTML = adhkarView(S.adhDay, S.adh); }
     else if (S.tab === 'sira') { view.innerHTML = window.SIRA.html(); window.SIRA.bind(); }
-    else if (S.tab === 'workout') { view.innerHTML = (window.WO ? window.WO.html() : ''); if (window.WO) window.WO.bind(); }
+    else if (S.tab === 'workout') { if (window.WO && WO.setGender) WO.setGender((db.student && db.student.gender) || 'm'); view.innerHTML = (window.WO ? window.WO.html() : ''); if (window.WO) window.WO.bind(); }
     else if (S.tab === 'hadith') { view.innerHTML = window.HADITH.html(); window.HADITH.bind(); }
     else if (S.tab === 'feed') { view.innerHTML = fdView(); fdChrome(); fdBind(); }
     else if (S.tab === 'quran') { view.innerHTML = MQ.html(); MQ.bind(); }
@@ -7495,6 +7502,12 @@ var P90_MC = 0;
     var st = db.student || {};
     var em = st.email || '', ver = !!st.email_verified, ph = st.phone || '';
     var body = '';
+    if (!st.gender) {
+      body += '<div class="field"><label>النوع</label><div style="display:flex;gap:8px">' +
+        '<button class="btn ghost gpick" type="button" data-g="m" style="flex:1">ذكر</button>' +
+        '<button class="btn ghost gpick" type="button" data-g="f" style="flex:1">أنثى</button>' +
+        '</div></div>';
+    }
     if (ver) {
       body += '<div class="okline" style="margin-bottom:14px">✓ إيميلك متأكد: <b dir="ltr">' + esc(em) + '</b></div>';
     } else {
@@ -7529,10 +7542,25 @@ var P90_MC = 0;
     locked: 'محاولات كتير على الكود ده — اطلب كود جديد.',
     bad_phone: 'رقم الموبايل مش مظبوط — لازم ١١ رقم ويبدأ بـ01.',
     phone_taken: 'الرقم ده متسجل على حساب تاني.',
-    bad_token: 'الجلسة انتهت — ادخل تاني.'
+    bad_token: 'الجلسة انتهت — ادخل تاني.',
+    bad_gender: 'اختار النوع الأول.',
+    locked: 'النوع اتسجل قبل كده، ومش بيتغير من هنا.'
   };
   function cpMsg(k) { var e = document.getElementById('cp-msg'); if (e) e.textContent = CP_MSG[k] || 'حصلت مشكلة، جرّب تاني.'; }
   function bindCompleteProfile() {
+    Array.prototype.forEach.call(document.querySelectorAll('.gpick'), function (btn) {
+      btn.addEventListener('click', function () {
+        var g = btn.dataset.g;
+        Array.prototype.forEach.call(document.querySelectorAll('.gpick'), function (x) { x.disabled = true; });
+        Sync.setGender(g, function (err, res) {
+          if (err) { Array.prototype.forEach.call(document.querySelectorAll('.gpick'), function (x) { x.disabled = false; }); cpMsg(err); return; }
+          db.student.gender = (res && res.gender) || g;
+          db.needsGender = false;
+          db.needsProfile = !(db.student.gender && db.student.email_verified && (db.student.phone || ''));
+          save(); render();
+        });
+      });
+    });
     var snd = document.getElementById('cp-send');
     if (snd) snd.addEventListener('click', function () {
       var el = document.getElementById('cp-email');
