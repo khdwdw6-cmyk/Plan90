@@ -1117,6 +1117,19 @@ body.wo-playing #pfoot{display:none!important}
 html.dark .av-card{background:#0E1F1A}
 html.dark .av-card h2{color:#EAF6F2}
 html.dark .av-b1{background:#06D6A0!important;color:#04231C!important}
+/* ==== تعديل البروفايل في أي وقت ==== */
+.me-avbtn{position:relative;border:0;background:transparent;padding:0;cursor:pointer;display:inline-flex;flex:0 0 auto;border-radius:50%}
+.me-avcam{position:absolute;inset-inline-end:-3px;bottom:-3px;width:23px;height:23px;border-radius:50%;
+  background:#0C4137;color:#fff;display:flex;align-items:center;justify-content:center;border:2px solid #F8FBFA}
+.me-avcam svg{width:12px;height:12px;display:block}
+.me-nm{display:flex;align-items:center;gap:8px;min-width:0}
+.me-nm b{font-family:var(--font-body);font-weight:600;font-size:19px;line-height:1.7;padding:2px 0 0}
+.me-toast{position:fixed;inset-inline:0;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:10000;
+  display:flex;justify-content:center;pointer-events:none}
+.me-toast span{background:#0C4137;color:#fff;font-size:13px;font-family:var(--font-body);padding:10px 16px;
+  border-radius:12px;box-shadow:0 8px 24px rgba(12,65,55,.28);max-width:86%;text-align:center;line-height:1.6}
+html.dark .me-avcam{border-color:#0E1F1A;background:#06D6A0;color:#04231C}
+html.dark .me-toast span{background:#06D6A0;color:#04231C}
 </style>
 </head>
 <body>
@@ -7363,9 +7376,11 @@ var P90_MC = 0;
     pgLoad();
     var t = activeDay(), done = totalComplete(), st = streak(), pg = 0, k;
     for (k in db.pages) pg += db.pages[k];
-    return '<div class="sec" style="padding-top:20px"><div class="me-head">' + avCircle(db.student.name, AV.path, 60) +
-      '<div><div style="font-family:var(--font-body);font-weight:600;font-size:19px;line-height:1.7;padding:2px 0 4px">' + (db.student.name || '') + '</div>' +
-      '<div class="muted" style="font-size:12.5px;padding-bottom:4px">' + (db.student.phone || '') + '</div></div></div></div>' +
+    return '<div class="sec" style="padding-top:20px"><div class="me-head">' +
+      '<button class="me-avbtn" id="me-avbtn" type="button" aria-label="غيّر صورة البروفايل">' + avCircle(db.student.name, AV.path, 60) +
+      '<span class="me-avcam">' + ME_CAM + '</span></button>' +
+      '<div style="min-width:0"><div class="me-nm"><b>' + esc(db.student.name || '') + '</b></div>' +
+      '<div class="muted" style="font-size:12.5px;padding-bottom:4px">' + esc(db.student.phone || '') + '</div></div></div></div>' +
       '<div class="statgrid">' +
       '<div class="stat"><div class="k">' + ar(st) + '</div><div class="l">أيام ورا بعض</div></div>' +
       '<div class="stat"><div class="k">' + ar(done) + '</div><div class="l">يوم كامل من ٩٠</div></div>' +
@@ -8075,6 +8090,8 @@ var P90_MC = 0;
     if (r) r.addEventListener('click', function () {
       if (confirm('هتتمسح بيانات الجهاز كلها. متأكد؟')) { db = { student: null, ticks: {}, pages: {} }; save(); mode = 'new'; render(); }
     });
+    var mab = document.getElementById('me-avbtn');
+    if (mab) mab.addEventListener('click', meAvatarPick);
   }
 
   /* ===================== التحفيز اليومي — ٩٠ سؤال ===================== */
@@ -9469,7 +9486,7 @@ var P90_MC = 0;
     } else if (FD.me) {
       h += '<div class="fd-id">' + fdAv(FD.me.name, FD.me.avatar) + '<div class="nm"><b>' + esc(FD.me.name) + '</b></div></div>';
     } else {
-      h += '<p class="fd-hint">أول مرة تنشر: اختار اسمك وصورتك اللي هتظهر للناس. الاسم والصورة بيتحفظوا مرة واحدة ومش بيتغيّروا بعد كده.</p>' +
+      h += '<p class="fd-hint">أول مرة تنشر: اختار اسمك وصورتك اللي هتظهر للناس. تقدر تغيّر صورتك في أي وقت من «حسابي».</p>' +
         '<div class="fd-first"><div class="fd-av pick" data-fd="avatarpick" role="button" aria-label="اختار صورة">' +
         (FD.avatarUrl ? '<img src="' + esc(FD.avatarUrl) + '" alt="" style="width:100%;height:100%;object-fit:cover">' : I.cam) + '</div>' +
         '<div class="field"><label>اسمك في المجتمع</label><input id="fd-name" maxlength="30" autocomplete="off" placeholder="مثلًا: أحمد" value="' + esc(FD.name) + '"></div></div>' +
@@ -9750,6 +9767,67 @@ var P90_MC = 0;
     avCheck();
   }, 1500);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) avCheck(); });
+
+  /* ===== تعديل الصورة في أي وقت (من «حسابي») ===== */
+  var ME_CAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5A2.5 2.5 0 016.5 6H8l1.3-2h5.4L16 6h1.5A2.5 2.5 0 0120 8.5v8a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 16.5z"/><circle cx="12" cy="12.5" r="3.3"/></svg>';
+  var ME = { busy: false, t: null };
+
+  function meToast(msg) {
+    var old = document.getElementById('me-toast');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    if (!msg) return;
+    var d = document.createElement('div');
+    d.id = 'me-toast'; d.className = 'me-toast';
+    d.innerHTML = '<span>' + esc(msg) + '</span>';
+    document.body.appendChild(d);
+    if (ME.t) clearTimeout(ME.t);
+    ME.t = setTimeout(function () { var x = document.getElementById('me-toast'); if (x && x.parentNode) x.parentNode.removeChild(x); }, 2400);
+  }
+
+  function meAvatarPick() {
+    if (ME.busy) return;
+    if (!Sync.on() || !db.token) return meToast('محتاج تكون داخل بحسابك عشان تغيّر الصورة.');
+    var f = document.createElement('input');
+    f.type = 'file'; f.accept = 'image/*'; f.id = 'me-avfile-me';
+    f.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0';
+    f.addEventListener('change', function () {
+      var file = f.files && f.files[0];
+      if (file) meAvatarTake(file);
+      setTimeout(function () { if (f.parentNode) f.parentNode.removeChild(f); }, 0);
+    });
+    document.body.appendChild(f);
+    f.click();
+  }
+
+  function meAvatarTake(file) {
+    if (!/^image\//.test(file.type || '')) return meToast('ده مش ملف صورة.');
+    ME.busy = true;
+    meToast('بترفع الصورة…');
+    fdShrink(file, 512, true, function (b) {
+      if (!b) { ME.busy = false; return meToast('مقدرتش أقرأ الصورة دي — جرّب صورة تانية.'); }
+      fdUpload(b, 'avatars', 'jpg', function (err, path) {
+        if (err) { ME.busy = false; return meToast('الرفع فشل — اتأكد من النت وجرّب تاني.'); }
+        function ok() {
+          ME.busy = false;
+          AV.path = path; AV.checked = true; AV.asked = true; AV.blob = null;
+          try { localStorage.removeItem(AV_SKIP); } catch (e) {}
+          avClose();                                  // لو شاشة «حطّ صورة» الأولى مفتوحة، تتقفل
+          meToast('اتغيّرت الصورة.');
+          render();
+        }
+        function bad() { ME.busy = false; meToast('مقدرتش أحفظ الصورة — جرّب تاني.'); }
+        function net() { ME.busy = false; meToast('مفيش نت — جرّب تاني.'); }
+        function viaAvatarSet() {                     // الطريق القديم لو الدالة الجديدة مش متاحة
+          Sync.rpc('avatar_set', { p_token: db.token, p_path: path }).then(function (r) {
+            if (r && r.status === 'ok') ok(); else bad();
+          }).catch(net);
+        }
+        Sync.rpc('profile_set', { p_token: db.token, p_path: path }).then(function (r) {
+          if (r && r.status === 'ok') ok(); else viaAvatarSet();
+        }).catch(viaAvatarSet);
+      });
+    });
+  }
 
   function fdPublish() {
     if (FD.busy) return;
