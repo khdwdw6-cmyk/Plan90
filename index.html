@@ -4821,6 +4821,7 @@ var Sync = (function () {
       .then(function (res) {
         if (res.status === 'ok') { db().token = res.token; save(); return cb(null, res); }
         if (res.status === 'exists') return cb('الرقم أو الإيميل ده متسجل قبل كده — ادخل بيه.');
+        if (res.status === 'busy') return cb('الضغط عالي دلوقتي، جرّب بعد شوية.');
         if (res.status === 'short_pass') return cb('الباسورد ٦ حروف أو أرقام على الأقل.');
         if (res.status === 'bad_ident') return cb('اكتب إيميل أو رقم موبايل صحيح');
         if (res.status === 'bad_name') return cb('اكتب اسمك');
@@ -8435,7 +8436,7 @@ var P90_MC = 0;
     return p90Sub().then(function (sub) {
       if (!sub || !sub.endpoint) { P90_EP = ''; return null; }
       P90_EP = sub.endpoint;
-      return Sync.rpc('push_prefs_get', { p_endpoint: P90_EP }).then(function (res) {
+      return Sync.rpc('push_prefs_get', { p_endpoint: P90_EP, p_token: db.token || null }).then(function (res) {
         var m = {};
         if (res && res.status === 'ok') {
           (res.prefs || []).forEach(function (r) { m[r.kind] = { enabled: !!r.enabled, time: r.time || '' }; });
@@ -8456,7 +8457,7 @@ var P90_MC = 0;
   function p90PrefSave(kind, enabled, time) {
     if (!P90_EP) { P90_ERR = 'مفيش اشتراك مسجّل على الجهاز ده'; render(); return; }
     P90_SAVING = true; P90_ERR = ''; render();
-    Sync.rpc('push_prefs_set', { p_endpoint: P90_EP, p_kind: kind, p_time: time || null, p_enabled: !!enabled })
+    Sync.rpc('push_prefs_set', { p_endpoint: P90_EP, p_kind: kind, p_time: time || null, p_enabled: !!enabled, p_token: db.token || null })
       .then(function (res) {
         P90_SAVING = false;
         if (res && res.status === 'ok') {
@@ -10617,7 +10618,8 @@ var P90_MC = 0;
     return Sync.rpc('push_register', {
       p_endpoint: j.endpoint, p_p256dh: k.p256dh, p_auth: k.auth,
       p_phone: (db.student && db.student.phone) || null,
-      p_platform: 'web', p_ua: String(navigator.userAgent || '').slice(0, 140)
+      p_platform: 'web', p_ua: String(navigator.userAgent || '').slice(0, 140),
+      p_token: db.token || null
     });
   }
   function pushPainted() {
