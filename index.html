@@ -7705,11 +7705,11 @@ var P90_MC = 0;
     if (ADM.pinSet === null) return h + '<p class="muted">بنتحقق…</p></div>';
     if (ADM.pinSet === false) {
       h += '<p class="lead" style="margin-bottom:14px">أول مرة. اختار باسورد للوحة — هتحتاجه كل مرة تفتحها.</p>' +
-        '<div class="field"><label>الباسورد الجديد</label><input id="adm-p1" type="password" inputmode="numeric" autocomplete="new-password" placeholder="٤ أرقام على الأقل"></div>' +
+        '<div class="field"><label>الباسورد الجديد</label><input id="adm-p1" type="password" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="new-password" placeholder="١٢ حرف على الأقل"></div>' +
         '<div class="field"><label>تأكيد الباسورد</label><input id="adm-p2" type="password" inputmode="numeric" autocomplete="new-password"></div>' +
         '<button class="btn" id="adm-save">حفظ الباسورد</button>';
     } else {
-      h += '<div class="field"><label>الباسورد</label><input id="adm-p1" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••"></div>' +
+      h += '<div class="field"><label>الباسورد</label><input id="adm-p1" type="password" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="current-password" placeholder="••••"></div>' +
         '<button class="btn" id="adm-login">دخول</button>';
     }
     if (ADM.err) h += '<div class="err" style="margin-top:12px">' + esc(ADM.err) + '</div>';
@@ -7836,7 +7836,7 @@ var P90_MC = 0;
     if (save) save.addEventListener('click', function () {
       var p1 = document.getElementById('adm-p1').value.trim();
       var p2 = document.getElementById('adm-p2').value.trim();
-      if (p1.length < 4) { ADM.err = 'الباسورد ٤ أرقام على الأقل.'; render(); return; }
+      if (p1.length < 12) { ADM.err = 'الباسورد ١٢ حرف على الأقل.'; render(); return; }
       if (p1 !== p2) { ADM.err = 'الباسوردين مش زي بعض.'; render(); return; }
       ADM.busy = true;
       Sync.adminBootstrap(p1, function (ok, why) {
@@ -7922,11 +7922,11 @@ var P90_MC = 0;
     if (chpin) chpin.addEventListener('click', function () {
       var a = prompt('الباسورد القديم');
       if (!a) return;
-      var b3 = prompt('الباسورد الجديد (٤ أرقام على الأقل)');
+      var b3 = prompt('الباسورد الجديد (١٢ حرف على الأقل)');
       if (!b3) return;
       Sync.adminSetPin(a, b3, function (ok, why) {
         if (ok) { ADM.pin = b3; alert('اتغيّر.'); }
-        else alert(why === 'short' ? 'الباسورد الجديد قصير.' : 'الباسورد القديم غلط.');
+        else alert(why === 'short' ? 'الباسورد الجديد قصير — لازم ١٢ حرف على الأقل.' : 'الباسورد القديم غلط.');
       });
     });
 
@@ -8976,7 +8976,6 @@ var P90_MC = 0;
       '<button data-mode="custom" aria-selected="' + (M.notif.mode === 'custom' ? 'true' : 'false') + '">وقت مخصص</button></div>' +
       '<input type="time" id="notifTime" value="' + notifTimeFor(cur) + '"' + (M.notif.mode === 'custom' ? '' : ' disabled') + '>' +
       '<div class="mhint">العصر النهاردة <b>' + fmt(prayer(cur) ? prayer(cur).asr : null) + '</b>. وقت العصر بيتحسب كل يوم من جديد؛ الوقت المخصص ثابت.</div>' +
-      '<button class="btn ghost" id="testNotif" style="margin-top:4px">جرّب الإشعار دلوقتي</button>' +
       '<div class="mstate" id="notifState">' + notifStateHTML() + '</div></div>';
 
     return h;
@@ -11030,7 +11029,6 @@ var P90_MC = 0;
       '<button type="button" data-ap="ص" aria-pressed="' + (t.ap === 'ص') + '"' + (r.on ? '' : ' disabled') + '>ص</button>' +
       '<button type="button" data-ap="م" aria-pressed="' + (t.ap === 'م') + '"' + (r.on ? '' : ' disabled') + '>م</button>' +
       '</span></div></div>' +
-      '<button class="btn ghost" id="p90RemTest" style="margin-top:10px' + (permOk ? '' : ';display:none') + '">جرّب الإشعار دلوقتي</button>' +
       '<button class="btn ghost" id="p90RemFix" data-stfix="notif" style="margin-top:8px' + (r.on && !permOk ? '' : ';display:none') + '">افتح إذن الإشعارات</button>' +
       '<div class="st-msg" id="p90RemMsg">هيظهرلك أول ما تفتح التطبيق بعد الوقت اللي تختاره، ولما تدوس عليه بيفتح التمرين في الخطة.</div></div>';
   }
