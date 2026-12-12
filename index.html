@@ -8420,6 +8420,14 @@ var P90_MC = 0;
       '<span class="go">افتح ←</span></a>';
   }
 
+  var P90_ERR_TXT = {
+    net: 'النت قطع — جرّب تاني.',
+    bad_token: 'الجلسة انتهت — ادخل تاني.',
+    unknown_endpoint: 'الإشعارات مش مسجّلة على الجهاز ده — فعّلها من جديد.',
+    bad_kind: 'الإعداد ده مش متاح، جرّب تاني.',
+    bad_time: 'الوقت مش مظبوط، جرّب تاني.'
+  };
+  function p90ErrTxt(k) { return P90_ERR_TXT[k] || 'مش عارف أحفظ دلوقتي — جرّب تاني بعد شوية.'; }
   function notifStateHTML() {
     var AN = window.Android;
     if (AN && typeof AN.state === 'function') {
@@ -8443,7 +8451,8 @@ var P90_MC = 0;
     if (Notification.permission === 'granted') {
       if (PUSHST.ok) return 'الإشعارات <b>مفعّلة</b> على الجهاز ده — هيوصلك تنبيه الخطة في وقته.';
       if (PUSHST.why === 'nosw') return 'المتصفح لسه مامسجّلش خدمة الإشعارات. اقفل الموقع وافتحه تاني.';
-      if (PUSHST.why === 'err') return 'الإشعارات مسموحة، بس التسجيل في السيرفر ماحصلش' + (PUSHST.msg ? ' <span style="opacity:.7">(' + esc(PUSHST.msg) + ')</span>' : '') + '. جرّب تقفل وتفتح الموقع.';
+      if (PUSHST.why === 'err') return 'الإشعارات مسموحة، بس التسجيل في السيرفر ماحصلش — اقفل الموقع وافتحه تاني.';
+      if (PUSHST.why === 'save') return 'الإشعارات اتفعّلت، بس الإعداد ماتحفظش — جرّب تاني.';
       return 'الإشعارات مسموحة على الجهاز. جاري التسجيل…';
     }
     return 'الإشعارات لسه مش مفعّلة على الجهاز ده.';
@@ -8553,7 +8562,7 @@ var P90_MC = 0;
         } else { P90_LINKED = false; }
         P90_PREFS = m;
         return m;
-      }, function (err) { P90_ERR = String((err && err.message) || ''); return null; });
+      }, function () { P90_ERR = 'net'; return null; });
     }, function () { P90_EP = ''; return null; });
   }
   function p90PrefOn(kind) { var p = P90_PREFS[kind]; return p ? !!p.enabled : !!P90_DEF_ON[kind]; }
@@ -8574,7 +8583,7 @@ var P90_MC = 0;
           P90_LINKED = true; P90_ERR = '';
         } else { P90_ERR = (res && res.status) || 'error'; }
         render();
-      }, function (err) { P90_SAVING = false; P90_ERR = String((err && err.message) || ''); render(); });
+      }, function () { P90_SAVING = false; P90_ERR = 'net'; render(); });
   }
   /* الوقت بالعربي زي باقي التطبيق: ٩:٠٠ ص */
   function p90Ar12(v) {
@@ -8610,7 +8619,7 @@ var P90_MC = 0;
       }
     }
     if (P90_SAVING) h += '<div class="ntf-hint">بيتحفظ…</div>';
-    if (P90_ERR) h += '<div class="ntf-hint">ماحصلش حفظ: ' + esc(P90_ERR) + '</div>';
+    if (P90_ERR) h += '<div class="ntf-hint">ماحصلش حفظ: ' + esc(p90ErrTxt(P90_ERR)) + '</div>';
     return h + '</div>';
   }
 
@@ -10754,11 +10763,11 @@ var P90_MC = 0;
           return Promise.resolve(pushSave(sub)).then(function () {
             pushSet(true, '');
           }, function (err) {
-            pushSet(false, 'save', String((err && (err.message || err.name)) || ''));
+            pushSet(false, 'save', '');
           });
         });
       }).catch(function (err) {
-        pushSet(false, 'err', String((err && (err.message || err.name)) || ''));
+        pushSet(false, 'err', '');
       });
     } catch (e) {
       pushSet(false, 'err', String((e && e.message) || ''));
