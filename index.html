@@ -1130,6 +1130,14 @@ html.dark .av-b1{background:#06D6A0!important;color:#04231C!important}
   border-radius:12px;box-shadow:0 8px 24px rgba(12,65,55,.28);max-width:86%;text-align:center;line-height:1.6}
 html.dark .me-avcam{border-color:#0E1F1A;background:#06D6A0;color:#04231C}
 html.dark .me-toast span{background:#06D6A0;color:#04231C}
+.me-edit{border:0;background:#E7F3EE;color:#0C4137;font-size:12px;font-weight:600;border-radius:10px;
+  padding:6px 10px;cursor:pointer;font-family:var(--font-body);white-space:nowrap}
+.me-sheet-in{width:100%;box-sizing:border-box;border:1px solid rgba(12,65,55,.16);border-radius:14px;padding:12px 14px;
+  font-size:16px;font-family:var(--font-body);background:#fff;color:#0C4137;text-align:center;margin:0 0 8px;outline:none}
+.me-sheet-in:focus{border-color:#0C4137}
+.me-hint{font-size:11.5px;color:#8AA69E;margin:0 0 10px;line-height:1.6}
+html.dark .me-edit{background:#14312A;color:#9FE8D4}
+html.dark .me-sheet-in{background:#0B1A16;color:#EAF6F2;border-color:rgba(255,255,255,.14)}
 </style>
 </head>
 <body>
@@ -7379,7 +7387,8 @@ var P90_MC = 0;
     return '<div class="sec" style="padding-top:20px"><div class="me-head">' +
       '<button class="me-avbtn" id="me-avbtn" type="button" aria-label="غيّر صورة البروفايل">' + avCircle(db.student.name, AV.path, 60) +
       '<span class="me-avcam">' + ME_CAM + '</span></button>' +
-      '<div style="min-width:0"><div class="me-nm"><b>' + esc(db.student.name || '') + '</b></div>' +
+      '<div style="min-width:0"><div class="me-nm"><b>' + esc(db.student.name || '') + '</b>' +
+      '<button class="me-edit" id="me-namebtn" type="button">تعديل الاسم</button></div>' +
       '<div class="muted" style="font-size:12.5px;padding-bottom:4px">' + esc(db.student.phone || '') + '</div></div></div></div>' +
       '<div class="statgrid">' +
       '<div class="stat"><div class="k">' + ar(st) + '</div><div class="l">أيام ورا بعض</div></div>' +
@@ -8092,6 +8101,8 @@ var P90_MC = 0;
     });
     var mab = document.getElementById('me-avbtn');
     if (mab) mab.addEventListener('click', meAvatarPick);
+    var mnb = document.getElementById('me-namebtn');
+    if (mnb) mnb.addEventListener('click', meNameSheet);
   }
 
   /* ===================== التحفيز اليومي — ٩٠ سؤال ===================== */
@@ -9486,7 +9497,7 @@ var P90_MC = 0;
     } else if (FD.me) {
       h += '<div class="fd-id">' + fdAv(FD.me.name, FD.me.avatar) + '<div class="nm"><b>' + esc(FD.me.name) + '</b></div></div>';
     } else {
-      h += '<p class="fd-hint">أول مرة تنشر: اختار اسمك وصورتك اللي هتظهر للناس. تقدر تغيّر صورتك في أي وقت من «حسابي».</p>' +
+      h += '<p class="fd-hint">أول مرة تنشر: اختار اسمك وصورتك اللي هتظهر للناس. تقدر تغيّر الاسم والصورة في أي وقت من «حسابي».</p>' +
         '<div class="fd-first"><div class="fd-av pick" data-fd="avatarpick" role="button" aria-label="اختار صورة">' +
         (FD.avatarUrl ? '<img src="' + esc(FD.avatarUrl) + '" alt="" style="width:100%;height:100%;object-fit:cover">' : I.cam) + '</div>' +
         '<div class="field"><label>اسمك في المجتمع</label><input id="fd-name" maxlength="30" autocomplete="off" placeholder="مثلًا: أحمد" value="' + esc(FD.name) + '"></div></div>' +
@@ -9827,6 +9838,73 @@ var P90_MC = 0;
         }).catch(viaAvatarSet);
       });
     });
+  }
+
+  /* ===== تعديل الاسم في أي وقت (من «حسابي») ===== */
+  var ME_NAME_ERR = {
+    bad_name: 'الاسم من ٢ لـ٣٠ حرف.',
+    short_name: 'الاسم من ٢ لـ٣٠ حرف.',
+    too_long: 'الاسم طويل — ٣٠ حرف حد أقصى.',
+    reserved_name: 'الاسم ده محجوز للحساب الرسمي. اختار اسم تاني.',
+    name_taken: 'الاسم ده متاخد، اختار اسم تاني.',
+    bad_token: 'الجهاز ده مش متسجّل. ادخل بحسابك من جديد.',
+    no_profile: 'لسه مفيش بروفايل — انشر أول بوست واختار اسمك.'
+  };
+
+  function meNameSheet() {
+    if (document.getElementById('me-nm-ov')) return;
+    var cur = (db.student && db.student.name) || '';
+    var o = document.createElement('div');
+    o.id = 'me-nm-ov'; o.className = 'av-ov';
+    o.innerHTML = '<div class="av-card" role="dialog" aria-modal="true">' +
+        '<h2>غيّر اسمك</h2>' +
+        '<p class="av-sub">الاسم ده بيظهر في التطبيق وجنبك في المجتمع.</p>' +
+        '<input class="me-sheet-in" id="me-nm-in" maxlength="30" autocomplete="off" placeholder="اكتب اسمك" value="' + esc(cur) + '">' +
+        '<div class="me-hint">من ٢ لـ٣٠ حرف.</div>' +
+        '<div class="av-err" id="me-nm-err"></div>' +
+        '<button class="av-b1" type="button" id="me-nm-save">احفظ الاسم</button>' +
+        '<button class="av-skip" type="button" id="me-nm-cancel">إلغاء</button>' +
+      '</div>';
+    document.body.appendChild(o);
+    var inp = document.getElementById('me-nm-in');
+    var err = document.getElementById('me-nm-err');
+    var btn = document.getElementById('me-nm-save');
+    function close() { var x = document.getElementById('me-nm-ov'); if (x && x.parentNode) x.parentNode.removeChild(x); }
+    document.getElementById('me-nm-cancel').addEventListener('click', close);
+    o.addEventListener('click', function (e) { if (e.target === o) close(); });
+    function fail(m) { if (err) err.textContent = m; if (btn) { btn.textContent = 'احفظ الاسم'; btn.disabled = false; } }
+    function submitName() {
+      var nm = String(inp.value || '').replace(/\s+/g, ' ').trim();
+      if (nm.length < 2 || nm.length > 30) return fail('الاسم من ٢ لـ٣٠ حرف.');
+      if (nm === cur) return close();
+      if (!Sync.on() || !db.token) return fail('محتاج تكون داخل بحسابك عشان تغيّر الاسم.');
+      if (btn) { btn.textContent = 'بيحفظ…'; btn.disabled = true; }
+      if (err) err.textContent = '';
+      Sync.rpc('profile_set', { p_token: db.token, p_name: nm }).then(function (r) {
+        var st = (r && r.status) || 'error';
+        if (st === 'ok') {
+          var saved = (r && r.name) || nm;
+          if (!db.student) db.student = { name: saved, phone: '', since: '' };
+          db.student.name = saved;
+          save();
+          try {
+            var raw = JSON.parse(localStorage.getItem('plan90.v1') || '{}');
+            if (raw && raw.student) { raw.student.name = saved; localStorage.setItem('plan90.v1', JSON.stringify(raw)); }
+          } catch (e) {}
+          if (r && r.profile) FD.me = r.profile; else if (FD.me) FD.me.name = saved;
+          close(); render(); meToast('اتغيّر الاسم.');
+          return;
+        }
+        fail(ME_NAME_ERR[st] || 'حصلت مشكلة، جرّب تاني.');
+      }).catch(function (e) {
+        var m = String((e && e.message) || '');
+        if (m.indexOf('404') >= 0) return fail('تعديل الاسم لسه محتاج تفعيل من فريق الموقع.');
+        fail('مفيش نت — جرّب تاني.');
+      });
+    }
+    if (btn) btn.addEventListener('click', submitName);
+    if (inp) inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submitName(); } });
+    setTimeout(function () { try { inp.focus(); inp.select(); } catch (e) {} }, 120);
   }
 
   function fdPublish() {

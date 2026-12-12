@@ -8,7 +8,7 @@
    ========================================================================== */
 'use strict';
 
-var VERSION = 'plan90-v8-2026-12-12-profile-edit';
+var VERSION = 'plan90-v8-2026-12-12-name-edit';
 var CORE = [
   './',
   './index.html',
