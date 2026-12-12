@@ -8,7 +8,7 @@
    ========================================================================== */
 'use strict';
 
-var VERSION = 'plan90-v8-2026-12-12-nogate';
+var VERSION = 'plan90-v8-2026-12-12-board90';
 var CORE = [
   './',
   './index.html',

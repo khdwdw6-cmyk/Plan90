@@ -9761,7 +9761,7 @@ var P90_MC = 0;
 
   function fdFeedBody() {
     return '<div id="qz-rk-slot">' + qzRankCard() + '</div>' +
-      qzBoard() + qzPlanCard() + '<div class="fd-comp" id="fd-comp">' + fdCompInner() + '</div>' +
+      qzBoard() + qzPlanCard() + qzD90Card() + '<div class="fd-comp" id="fd-comp">' + fdCompInner() + '</div>' +
       '<div id="fd-list"></div><div id="fd-foot"></div>';
   }
   function fdTabsHTML() {
@@ -9800,7 +9800,7 @@ var P90_MC = 0;
   function fdBind() {
     if (!fdReady()) return;
     if (QZ.screen === 'q' || QZ.screen === 'ready' || QZ.screen === 'res' || QZ.screen === 'lost') return;
-    if (FD.sub === 'feed') { bindFeed(); qzLoadTop(); qzLoadRank(); }
+    if (FD.sub === 'feed') { bindFeed(); qzLoadTop(); qzLoadRank(); qzLoadD90(); }
     else qzBind();
   }
   function fdPaint() {
@@ -10514,6 +10514,27 @@ var P90_MC = 0;
     }).join('') + '</div>';
   }
   function qzPlanCard() { return '<div id="qz-plan-slot">' + qzPlanInner() + '</div>'; }
+  /* متصدّرون أسئلة اليوم على مدى ال٩٠ يوم — مجموع نقاط «أسئلة اليوم» بس (bank=daily).
+     قايمة مستقلة تمامًا عن «النهاردة» و«الأساطير» و«الخطة كاملة»؛ الترتيب بيتحدّث كل يوم. */
+  function qzD90Inner() {
+    var rows = QZ.d90;
+    var h = '<div class="qz-board"><h3>' + I.trophy + 'متصدّرون أسئلة اليوم · ٩٠ يوم</h3>';
+    if (rows === null || rows === undefined) return h + '<div class="fd-sk"></div></div>';
+    if (!rows.length) return h + '<div class="qz-none">لسه محدش سجّل نقاط في أسئلة اليوم</div></div>';
+    return h + rows.map(function (r, i) {
+      return '<div class="qz-row r' + (i + 1) + '"><span class="qz-rank">' + ar(i + 1) + '</span>' + fdAv(r.name, r.avatar, false, true) +
+        '<span class="nm">' + esc(r.name) + '</span><span class="pt">' + ar(r.points) + ' نقطة</span></div>';
+    }).join('') + '</div>';
+  }
+  function qzD90Card() { return '<div id="qz-d90-slot">' + qzD90Inner() + '</div>'; }
+  function qzLoadD90(force) {
+    if (!fdReady() || (QZ.d90 && !force && Date.now() - (QZ.d90At || 0) < 60000)) return;
+    qzRpc('quiz_daily90_board').then(function (r) {
+      QZ.d90 = (r && r.status === 'ok') ? (r.top || []) : [];
+      QZ.d90At = Date.now();
+      var el = document.getElementById('qz-d90-slot'); if (el) el.innerHTML = qzD90Inner();
+    }).catch(function () { QZ.d90 = []; var el = document.getElementById('qz-d90-slot'); if (el) el.innerHTML = qzD90Inner(); });
+  }
   function qzLoadPlan(force) {
     if (!fdReady() || (QZ.plan && !force && Date.now() - (QZ.planAt || 0) < 60000)) return;
     qzRpc('plan_board').then(function (r) {
