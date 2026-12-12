@@ -4835,6 +4835,11 @@ var Sync = (function () {
       .then(function (r) { cb(r && r.status === 'ok' ? null : ((r && r.status) || 'error'), r); })
       .catch(function () { cb('error'); });
   }
+  function emailDelivery(outbox, cb) {
+    rpc('email_delivery', { p_token: db().token, p_outbox: outbox || 0 })
+      .then(function (r) { cb(null, r || {}); })
+      .catch(function () { cb('error', {}); });
+  }
   function emailVerify(email, code, cb) {
     rpc('email_verify_code', { p_token: db().token, p_email: email || '', p_code: code || '' })
       .then(function (r) { cb(r && r.status === 'ok' ? null : ((r && r.status) || 'error'), r); })
@@ -5032,7 +5037,7 @@ var Sync = (function () {
   return {
     on: on, attach: attach, register: register, pull: pull,
     identNorm: identNorm, identOk: identOk, login: login, signup: signup,
-    setPass: setPass, logout: logout, emailRequest: emailRequest, emailVerify: emailVerify, setPhone: setPhone, setGender: setGender, claim: claim, passState: passState, adminSetPass: adminSetPass,
+    setPass: setPass, logout: logout, emailRequest: emailRequest, emailDelivery: emailDelivery, emailVerify: emailVerify, setPhone: setPhone, setGender: setGender, claim: claim, passState: passState, adminSetPass: adminSetPass,
     pushCheck: pushCheck, pushPages: pushPages, flush: flush,
     adoptSlots: adoptSlots, saveSlots: saveSlots,
     adminPinSet: adminPinSet, adminBootstrap: adminBootstrap, adminList: adminList,
@@ -7573,12 +7578,34 @@ var P90_MC = 0;
       var v = el ? el.value.trim() : '';
       if (!v) { cpMsg('bad_email'); return; }
       snd.disabled = true; cpMsg('');
-      Sync.emailRequest(v, function (err) {
+      Sync.emailRequest(v, function (err, res) {
         snd.disabled = false;
         if (err) { cpMsg(err); return; }
         window.__cpSent = true;
         var box = document.getElementById('cp-codebox'); if (box) box.hidden = false;
-        var e = document.getElementById('cp-msg'); if (e) e.textContent = 'بعتنالك كود على ' + v + ' — اكتبه تحت.';
+        var e = document.getElementById('cp-msg');
+        if (e) e.textContent = 'بنبعت الكود على ' + v + '…';
+        var ob = res && res.outbox, tries = 0;
+        var settle = function (txt) { if (e) e.textContent = txt; };
+        var poll = function () {
+          if (!ob || tries >= 4) { settle('بعتنالك كود على ' + v + ' — لو مجاش في دقيقتين: شوف مساحة الإيميل (لو الإنبوكس مليان) أو السبام، أو جرّب إيميل تاني.'); return; }
+          tries++;
+          setTimeout(function () {
+            Sync.emailDelivery(ob, function (e2, d) {
+              var st = d && d.status;
+              if (st === 'bounced') {
+                settle(d.inbox_full
+                  ? 'الإيميل بيرجع: إنبوكسك مليان عند جوجل. فضّي مساحة في الإيميل أو استخدم إيميل تاني.'
+                  : 'الإيميل بيرجع من مزوّد البريد. جرّب إيميل تاني.');
+                return;
+              }
+              if (st === 'error') { settle('مقدرناش نبعت الكود دلوقتي — جرّب تاني بعد شوية.'); return; }
+              if (st === 'accepted' || st === 'sent') { settle('بعتنالك كود على ' + v + ' — اكتبه تحت. لو مجاش، شوف السبام.'); return; }
+              poll();
+            });
+          }, 2000);
+        };
+        poll();
         var c = document.getElementById('cp-code'); if (c) c.focus();
       });
     });
