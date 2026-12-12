@@ -6496,7 +6496,7 @@ var MQ=(function(){
     if (S.admin) { tabbar.style.display = 'none'; topbar.innerHTML = ''; view.innerHTML = adminView(); bindAdmin(); return; }
     if (legacy && legacy.forced) { tabbar.style.display = 'none'; topbar.innerHTML = ''; view.innerHTML = loginView(); bindLogin(); return; }
     if (!db.student || window.__p90gate) { tabbar.style.display = 'none'; topbar.innerHTML = ''; view.innerHTML = loginView(); bindLogin(); return; }
-    if (!S.admin && (db.needsProfile || db.needsGender || /[?&]gate=1/.test(location.search))) { tabbar.style.display = 'none'; topbar.innerHTML = ''; view.innerHTML = completeProfileView(); bindCompleteProfile(); return; }
+    if (!S.admin && /[?&]gate=1/.test(location.search)) { tabbar.style.display = 'none'; topbar.innerHTML = ''; view.innerHTML = completeProfileView(); bindCompleteProfile(); return; }
     if (!S.slots && !db.slotsAsked) S.slots = 'onboard';
     if (S.slots === 'exams') { tabbar.style.display = 'none'; topbar.innerHTML = ''; view.innerHTML = examsView(); bindExams(); return; }
     if (S.slots) { tabbar.style.display = 'none'; topbar.innerHTML = ''; view.innerHTML = slotsView(S.slots); bindSlots(); return; }
@@ -7539,7 +7539,7 @@ var P90_MC = 0;
     }
     return '<div class="sec" style="padding-top:24px">' +
       '<h1 style="font-size:22px;margin:0 0 10px">كمّل حسابك</h1>' +
-      '<p class="lead" style="margin:0 0 18px">عشان نقدر نبعتلك كود الدخول وتلاقي حسابك على أي جهاز، محتاجين إيميل متأكد منه ورقم موبايل.</p>' +
+      '<p class="lead" style="margin:0 0 18px">بياناتك (اختياري): إيميلك ورقم موبايلك — بنستخدمهم عشان تلاقي حسابك على أي جهاز.</p>' +
       body +
       '<div id="cp-msg" class="muted" style="min-height:22px;margin-top:10px;font-size:13px"></div>' +
       (db.needsProfile ? '' : '<button class="btn ghost" id="cp-back" type="button" style="margin-top:16px">رجوع</button>') +
