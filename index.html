@@ -4808,6 +4808,8 @@ var Sync = (function () {
         if (res.status === 'legacy_no_pass') return cb(null, res);
         if (res.status === 'no_user') return cb('مفيش حساب بالرقم أو الإيميل ده. اضغط «سجّل من الأول».');
         if (res.status === 'bad_pass') return cb('الباسورد غلط.');
+        if (res.status === 'throttled') return cb('حاولت كتير — استنى ٥ دقايق وجرّب تاني.');
+        if (res.status === 'needs_device_token') return cb('الحساب ده لسه من غير باسورد، ولازم يتفتح من نفس الجهاز اللي اتسجل بيه. كلّم الإدارة لو غيّرت الموبايل.');
         if (res.status === 'bad_ident') return cb('اكتب إيميل أو رقم موبايل صحيح');
         cb('حصلت مشكلة، جرّب تاني');
       })
@@ -9729,7 +9731,7 @@ var P90_MC = 0;
     var c = Sync.cfg(), path = folder + '/' + fdUuid() + '.' + ext;
     fetch(c.url + '/storage/v1/object/feed-media/' + path, {
       method: 'POST',
-      headers: { 'apikey': c.key, 'Authorization': 'Bearer ' + c.key, 'Content-Type': blob.type || 'application/octet-stream', 'cache-control': 'max-age=31536000' },
+      headers: { 'apikey': c.key, 'Authorization': 'Bearer ' + c.key, 'x-student-token': ((db() || {}).token || ''), 'Content-Type': blob.type || 'application/octet-stream', 'cache-control': 'max-age=31536000' },
       body: blob
     }).then(function (r) { if (!r.ok) throw new Error('up'); cb(null, path); })
       .catch(function () { cb('الرفع فشل — اتأكد من النت وجرّب تاني.'); });
