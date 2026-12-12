@@ -4876,6 +4876,7 @@ var Sync = (function () {
       db().pages = pages;
       if (!db().student) db().student = { name: res.name || 'طالب', phone: res.phone || '', since: '' };
       db().student.name = res.name || db().student.name;
+      db().student.display_name = res.display_name || res.name || db().student.name;
       db().student.phone = res.phone || db().student.phone;
       // المواعيد الثابتة: الداتابيز هي الأصل. لو العمود لسه مش موجود (السكربت
       // ما اتشغّلش) منلمسش حاجة، ولو الداتابيز فاضية تمامًا بنرفع اللي على الجهاز مرة واحدة.
@@ -7469,7 +7470,7 @@ var P90_MC = 0;
     return '<div class="sec" style="padding-top:20px"><div class="me-head">' +
       '<button class="me-avbtn" id="me-avbtn" type="button" aria-label="غيّر صورة البروفايل">' + avCircle(db.student.name, AV.path, 60) +
       '<span class="me-avcam">' + ME_CAM + '</span></button>' +
-      '<div style="min-width:0"><div class="me-nm"><b>' + esc(db.student.name || '') + '</b>' +
+      '<div style="min-width:0"><div class="me-nm"><b>' + esc(db.student.display_name || db.student.name || '') + '</b>' +
       '<button class="me-edit" id="me-namebtn" type="button">تعديل الاسم</button></div>' +
       '<div class="muted" style="font-size:12.5px;padding-bottom:4px">' + esc(db.student.phone || '') + '</div></div></div></div>' +
       '<div class="statgrid">' +
