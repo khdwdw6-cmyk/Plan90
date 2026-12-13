@@ -6434,7 +6434,7 @@ var MQ=(function(){
       '<div class="brand-txt">خطة <span>٩٠ يوم</span></div></div>' +
       '<div style="display:flex;gap:7px;align-items:center">' +
       (st > 0 ? '<span class="chip gold">' + I.flame + ' ' + ar(st) + ' يوم</span>' : '') +
-      '<span class="chip">' + (db.student.name || '').split(' ')[0] + '</span>' +
+      '<span class="chip">' + ((db.student.display_name || db.student.name) || '').split(' ')[0] + '</span>' +
       '<button class="st-gear' + (NB.unread > 0 ? ' has' : '') + '" id="p90bell" data-notifopen="1" aria-label="الإشعارات" title="الإشعارات">' + BELL_ICON + '</button>' + '<button class="st-gear' + (S.set ? ' on' : '') + '" id="p90gear" data-stopen="1" aria-label="الإعدادات" aria-pressed="' + (S.set ? 'true' : 'false') + '">' + GEAR_ICON + '</button></div></div>';
   }
 
@@ -7032,7 +7032,7 @@ var MQ=(function(){
     x.textAlign = 'right'; x.fillStyle = ink; x.font = '600 46px PlexArabic, sans-serif';
     x.fillText('خطة ٩٠ يوم', 886, 92);
     x.fillStyle = mut; x.font = '400 30px PlexArabic, sans-serif';
-    x.fillText((db.student.name || '') + ' · ' + weekRange(), 886, 140);
+    x.fillText(((db.student.display_name || db.student.name) || '') + ' · ' + weekRange(), 886, 140);
 
     x.textAlign = 'center'; x.fillStyle = ink; x.font = '600 52px PlexArabic, sans-serif';
     x.fillText('أسبوعك مع الخطة', W / 2, 268);
@@ -7401,7 +7401,7 @@ var P90_MC = 0;
     x.textAlign = 'right'; x.fillStyle = ink; x.font = '600 46px PlexArabic, sans-serif';
     x.fillText('خطة ٩٠ يوم', 934, 92);
     x.fillStyle = mut; x.font = '400 30px PlexArabic, sans-serif';
-    x.fillText((db.student && db.student.name ? db.student.name : '') + ' · كارت التقدّم', 934, 140);
+    x.fillText(((db.student && (db.student.display_name || db.student.name)) || '') + ' · كارت التقدّم', 934, 140);
 
     x.fillStyle = tile; x.strokeStyle = lv.c; x.lineWidth = 6;
     rr(W / 2 - 420, 200, 840, 360, 46); x.fill(); x.stroke();
@@ -7779,7 +7779,7 @@ var P90_MC = 0;
     var seg = S.mseg || 'prog';
     var SEGS = [['prog', 'تقدّمي'], ['secs', 'أقسامي'], ['set', 'إعدادات'], ['acct', 'حسابي'], ['help', 'مساعدة']];
     var h = '<div class="sec" style="padding-top:20px"><div class="me-head">' +
-      '<button class="me-avbtn" id="me-avbtn" type="button" aria-label="غيّر صورة البروفايل">' + avCircle(db.student.name, AV.path, 60) +
+      '<button class="me-avbtn" id="me-avbtn" type="button" aria-label="غيّر صورة البروفايل">' + avCircle(db.student.display_name || db.student.name, AV.path, 60) +
       '<span class="me-avcam">' + ME_CAM + '</span></button>' +
       '<div style="min-width:0"><div class="me-nm"><b>' + esc(db.student.display_name || db.student.name || '') + '</b>' +
       '<button class="me-edit" id="me-namebtn" type="button">تعديل الاسم</button></div>' +
@@ -10408,7 +10408,7 @@ var P90_MC = 0;
 
   function meNameSheet() {
     if (document.getElementById('me-nm-ov')) return;
-    var cur = (db.student && db.student.name) || '';
+    var cur = (db.student && (db.student.display_name || db.student.name)) || '';
     var o = document.createElement('div');
     o.id = 'me-nm-ov'; o.className = 'av-ov';
     o.innerHTML = '<div class="av-card" role="dialog" aria-modal="true">' +
@@ -10441,6 +10441,7 @@ var P90_MC = 0;
           var saved = (r && r.name) || nm;
           if (!db.student) db.student = { name: saved, phone: '', since: '' };
           db.student.name = saved;
+          db.student.display_name = saved;
           save();
           try {
             var raw = JSON.parse(localStorage.getItem('plan90.v1') || '{}');
