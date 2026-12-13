@@ -8,7 +8,7 @@
    ========================================================================== */
 'use strict';
 
-var VERSION = 'plan90-v13-2026-12-13-shadow-off';
+var VERSION = 'plan90-v14-2026-12-13-mushaf-privacy';
 var CORE = [
   './',
   './index.html',
