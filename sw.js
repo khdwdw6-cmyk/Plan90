@@ -8,7 +8,7 @@
    ========================================================================== */
 'use strict';
 
-var VERSION = 'plan90-v17-2026-12-13-fonts';
+var VERSION = 'plan90-v18-2026-12-13-themes';
 var CORE = [
   './',
   './index.html',
