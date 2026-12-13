@@ -5196,7 +5196,7 @@ var Sync = (function () {
       }
       return false;
     }
-    var t, win = [[from, latest], [latest, T(23, 0)]];
+    var t, win = [[from, latest], [latest, E.T(23, 0)]];
     for (var w = 0; w < win.length; w++) {
       for (t = win[w][0]; t + need <= win[w][1]; t += 5) {
         if (!busy(t, need)) return t;
