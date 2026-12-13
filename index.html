@@ -6889,7 +6889,7 @@ var MQ=(function(){
   /* ---------- تحميل التطبيق (أندرويد) ----------
      مدخل ظاهر للي لسه مسطّبش. مبيظهرش على الآيفون (مالوش APK) ولا جوه التطبيق نفسه. */
   var APK_URL = 'https://plan90-files.pv-b84d25dc94.pages.dev/Plan90.apk';
-  var APK_SIZE = '٢.٥ ميجا';   /* حجم الملف وقت آخر بناء — بيتحدّث مع نسخة جديدة */
+  var APK_SIZE = '٣٫٦ ميجا';   /* حجم الملف وقت آخر بناء — بيتحدّث مع نسخة جديدة */
   function apkCard() {
     try {
       if (iosLike()) return '';
@@ -6932,7 +6932,7 @@ var MQ=(function(){
         return '<button data-month="' + i + '" aria-selected="' + (i === S.month) + '">' + p.name + '</button>';
       }).join('') + '</div>' +
       '<div class="cal">' + WDS.map(function (w) { return '<span class="cw">' + w + '</span>'; }).join('') + rows + '</div>' +
-      '<div class="cal-legend"><span><i style="background:var(--emerald)"></i>يوم كامل</span><span><i style="background:#E0BE86"></i>جزئي</span><span><i style="background:rgba(12,65,55,.18)"></i>لسه</span></div>' +
+      '<div class="cal-legend"><span><i style="background:var(--emerald)"></i>يوم كامل</span><span><i style="background:var(--p90-warn)"></i>جزئي</span><span><i style="background:rgba(12,65,55,.18)"></i>لسه</span></div>' +
       '<div class="note" style="margin:14px 18px 0">' + I.info + '<div>دوس على أي يوم تشوف مهامه. الرقم الكبير تاريخ الميلادي، والصغير الهجري.</div></div>' +
       '<div class="sec center" style="padding:16px 0 34px"><span class="muted" style="font-size:11.5px">الخطة من ١٠ ديسمبر ٢٠٢٦ لـ٩ مارس ٢٠٢٧</span></div>';
   }
@@ -7976,7 +7976,7 @@ var P90_MC = 0;
           var pct = s.total_today ? Math.round(s.done_today / s.total_today * 100) : 0;
           return '<tr class="adm-row" data-id="' + s.id + '" style="cursor:pointer">' +
             '<td><div class="adm-nm">' + avCircle(s.name, ADM.av ? ADM.av[s.id] : null, 34) + '<div><b style="font-weight:500">' + esc(s.name) + '</b><br><small class="muted" style="font-size:11px">' + esc(s.phone || s.email) + '</small>' +
-              (s.has_pass ? '' : ' <small style="font-size:10.5px;color:#1D4C42">· مفيش باسورد</small>') + '</div></div></td>' +
+              (s.has_pass ? '' : ' <small style="font-size:10.5px;color:var(--p90-ink-strong)">· مفيش باسورد</small>') + '</div></div></td>' +
             '<td>' + ar(s.done_today) + '/' + ar(s.total_today) + ' <small class="muted">' + ar(pct) + '٪</small></td>' +
             '<td class="adm-v">' + verCell(s.id) + '</td>' +
             '<td class="muted">' + relTime(s.last_active) + '</td></tr>';
@@ -8000,7 +8000,7 @@ var P90_MC = 0;
       h += '<div class="list" style="padding:0 4px"><table class="adm"><thead><tr><th>اليوم</th><th>خلّص</th><th>صفحات</th></tr></thead><tbody>' +
         days.map(function (d) {
           var open = ADM.openDay === d.d;
-          return '<tr class="adm-day" data-day="' + d.d + '" style="cursor:pointer' + (open ? ';background:#0B3A31' : '') + '">' +
+          return '<tr class="adm-day" data-day="' + d.d + '" style="cursor:pointer' + (open ? ';background:var(--p90-inset)' : '') + '">' +
             '<td>' + fmtDay(d.d) + '</td><td>' + ar(d.n) + '/' + ar(d.t) + '</td><td>' + ar(d.p || 0) + '</td></tr>';
         }).join('') + '</tbody></table></div>';
     }
@@ -11789,7 +11789,7 @@ body::before,body::after{display:none!important}
 .adh-pill{background:var(--p90-surface)!important;border:1px solid var(--line)!important;color:var(--ink)!important;background-image:none!important}
 .adh-pill .d,.adh-pill i{background:var(--p90-accent-strong)!important;color:var(--p90-on-accent)!important}
 /* day ring: light track, mint arc */
-.ring circle{stroke:#E3EFEB!important}
+.ring circle{stroke:var(--p90-ring)!important}
 .ring circle:last-child{stroke:var(--p90-accent-strong)!important}
 .ring svg{filter:none!important}
 /* toggles */
@@ -19461,7 +19461,7 @@ html.dark .qmini{background:var(--p90-inset);border-color:#35574C;color:#EAF6F1}
   --p90-primary:#0C4137; --p90-on-primary:#F4FFFC;
   --p90-accent:#0F7A5F; --p90-accent-strong:#0F7A5F; --p90-accent-text:#0A6E52; --p90-on-accent:#FFFFFF;
   --p90-ink-rgb:12,65,55; --p90-accent-rgb:15,122,95; --p90-surface-rgb:255,255,255; --p90-bg-rgb:248,251,250;
-  --p90-danger:#C2482C; --p90-warn:#B57E22;
+  --p90-danger:#C2482C; --p90-warn:#B57E22; --p90-ring:#E3EFEB;
   --paper:#FCFDFC; --card:#FFFFFF; --deep:#F4F7F5; --ink:#14312A; --ink2:#37564E; --muted:#7C908B;
   --line:rgba(20,49,42,.10); --gold:#0F7A5F; --gold2:#1D4C42; --gold-soft:rgba(15,122,95,.06);
   --ok:#0F7A5F; --emerald:#0F7A5F; --emerald-deep:#0B6B53; --brunswick:#0C4137;
@@ -19475,7 +19475,7 @@ html[data-theme="night"]{
   --p90-primary:#17B98C; --p90-on-primary:#04231D;
   --p90-accent:#2FD3A6; --p90-accent-strong:#17B98C; --p90-accent-text:#2FD3A6; --p90-on-accent:#04231D;
   --p90-ink-rgb:230,251,246; --p90-accent-rgb:23,185,140; --p90-surface-rgb:7,42,34; --p90-bg-rgb:4,33,27;
-  --p90-danger:#FF8A73; --p90-warn:#F0B27A;
+  --p90-danger:#FF8A73; --p90-warn:#F0B27A; --p90-ring:rgba(230,251,246,.18);
   --paper:#04211B; --card:#072A22; --deep:#0A3129; --ink:#E6FBF6; --ink2:#BFE0D5; --muted:#7FA79B;
   --line:rgba(230,251,246,.14); --gold:#2FD3A6; --gold2:#17B98C; --gold-soft:rgba(23,185,140,.14);
   --ok:#2FD3A6; --emerald:#17B98C; --emerald-deep:#0F7A5F; --brunswick:#04211B;
@@ -19489,7 +19489,7 @@ html[data-theme="paper"]{
   --p90-primary:#7A5B2E; --p90-on-primary:#FBF7EC;
   --p90-accent:#7A5B2E; --p90-accent-strong:#7A5B2E; --p90-accent-text:#6B4E26; --p90-on-accent:#FBF7EC;
   --p90-ink-rgb:122,91,46; --p90-accent-rgb:122,91,46; --p90-surface-rgb:251,247,236; --p90-bg-rgb:244,238,224;
-  --p90-danger:#A8402A; --p90-warn:#8A5F14;
+  --p90-danger:#A8402A; --p90-warn:#8A5F14; --p90-ring:#E4D9C1;
   --paper:#F4EEE0; --card:#FBF7EC; --deep:#EFE7D6; --ink:#2E2A22; --ink2:#4A4436; --muted:#6E6653;
   --line:rgba(122,91,46,.18); --gold:#7A5B2E; --gold2:#5E4622; --gold-soft:rgba(122,91,46,.10);
   --ok:#6B4E26; --emerald:#7A5B2E; --emerald-deep:#5E4622; --brunswick:#5E4622;
@@ -19503,7 +19503,7 @@ html[data-theme="olive"]{
   --p90-primary:#B3C97A; --p90-on-primary:#14190F;
   --p90-accent:#C6D887; --p90-accent-strong:#B3C97A; --p90-accent-text:#C6D887; --p90-on-accent:#14190F;
   --p90-ink-rgb:239,243,228; --p90-accent-rgb:179,201,122; --p90-surface-rgb:26,33,21; --p90-bg-rgb:20,25,15;
-  --p90-danger:#FF9C82; --p90-warn:#E3C070;
+  --p90-danger:#FF9C82; --p90-warn:#E3C070; --p90-ring:#2C3524;
   --paper:#14190F; --card:#1A2115; --deep:#232B1B; --ink:#EFF3E4; --ink2:#C6D0B2; --muted:#8E9A7C;
   --line:rgba(179,201,122,.20); --gold:#C6D887; --gold2:#B3C97A; --gold-soft:rgba(179,201,122,.14);
   --ok:#C6D887; --emerald:#B3C97A; --emerald-deep:#8FA65A; --brunswick:#14190F;
@@ -19517,7 +19517,7 @@ html[data-theme="contrast"]{
   --p90-primary:#FFD400; --p90-on-primary:#000000;
   --p90-accent:#FFD400; --p90-accent-strong:#FFD400; --p90-accent-text:#FFD400; --p90-on-accent:#000000;
   --p90-ink-rgb:255,255,255; --p90-accent-rgb:255,212,0; --p90-surface-rgb:10,10,10; --p90-bg-rgb:0,0,0;
-  --p90-danger:#FF6B52; --p90-warn:#FFD400;
+  --p90-danger:#FF6B52; --p90-warn:#FFD400; --p90-ring:rgba(255,255,255,.30);
   --paper:#000000; --card:#0A0A0A; --deep:#171717; --ink:#FFFFFF; --ink2:#EDEDED; --muted:#D2D2D2;
   --line:rgba(255,255,255,.34); --gold:#FFD400; --gold2:#FFD400; --gold-soft:rgba(255,212,0,.16);
   --ok:#FFD400; --emerald:#FFD400; --emerald-deep:#E0BA00; --brunswick:#000000;
