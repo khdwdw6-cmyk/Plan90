@@ -1143,6 +1143,41 @@ html.dark .me-edit{background:#14312A;color:#9FE8D4}
 html.dark .me-sheet-in{background:#0B1A16;color:#EAF6F2;border-color:rgba(255,255,255,.14)}
 </style>
 
+<style id="p90-moment-style">
+#p90Moment{--moment-ink:#123e35;--moment-muted:#526e65;--moment-accent:#0f7358;
+  --moment-surface:#fff;--moment-wash:#edf7f2;--moment-line:#cfe5dc;
+  box-sizing:border-box;width:min(360px,calc(100% - 32px));max-width:none;max-height:calc(100% - 32px);
+  padding:0;border:1px solid var(--moment-line);border-radius:24px;margin:auto;overflow:auto;
+  background:var(--moment-surface);color:var(--moment-ink);font:inherit;text-align:center}
+#p90Moment::backdrop{background:rgba(9,34,29,.53)}
+html.dark #p90Moment{--moment-ink:#edf8f3;--moment-muted:#adcbc0;--moment-accent:#99e4cc;
+  --moment-surface:#152823;--moment-wash:#1c3830;--moment-line:#35574c}
+#p90Moment[open] .p90m-inner{animation:p90m-enter .33s cubic-bezier(.2,.85,.24,1) both}
+#p90Moment .p90m-inner{padding:27px 20px 20px}
+#p90Moment .p90m-seal{display:grid;place-items:center;width:62px;height:62px;margin:0 auto 11px;
+  color:var(--moment-accent);background:var(--moment-wash);border:1px solid var(--moment-line);border-radius:20px}
+#p90Moment svg{width:21px;height:21px;display:block}
+#p90Moment .p90m-seal svg{width:32px;height:32px}
+#p90Moment .p90m-kicker{margin:0;color:var(--moment-accent);font-size:12px;font-weight:700}
+#p90Moment h2{margin:4px 0 2px;font-size:26px;line-height:1.45;color:var(--moment-ink)}
+#p90Moment .p90m-text{margin:0;color:var(--moment-muted);font-size:14px;line-height:1.6}
+#p90Moment .p90m-streak{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:12px;
+  margin:17px 0 0;padding:10px 14px;border-radius:15px;text-align:start;background:var(--moment-wash)}
+#p90Moment .p90m-streak strong{font-size:29px;line-height:1.15;color:var(--moment-accent);font-variant-numeric:tabular-nums}
+#p90Moment .p90m-streak b,#p90Moment .p90m-streak small{display:block}
+#p90Moment .p90m-streak small{font-size:12px;color:var(--moment-muted)}
+#p90Moment .p90m-badges{display:grid;gap:6px;list-style:none;padding:0;margin:13px 0 0}
+#p90Moment .p90m-badges li{display:flex;align-items:center;gap:9px;padding:8px 11px;
+  border:1px solid var(--moment-line);border-radius:12px;font-weight:700;text-align:start}
+#p90Moment .p90m-badges svg{color:var(--moment-accent);flex:none}
+#p90Moment .p90m-badges small{margin-inline-start:auto;font-size:11px;color:var(--moment-muted);font-weight:400}
+#p90Moment .p90m-close{display:block;width:100%;min-height:46px;margin:18px 0 0;border:0;border-radius:12px;
+  background:#0f7358;color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+#p90Moment .p90m-close:focus-visible{outline:2px solid var(--moment-accent);outline-offset:3px}
+#p90Moment.p90m-fallback{position:fixed;inset:0;z-index:119}
+@keyframes p90m-enter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#p90Moment[open] .p90m-inner{animation:none}}
+</style>
 </head>
 <body>
 <script src="plan90-workout.js"></script>
@@ -1153,6 +1188,7 @@ html.dark .me-sheet-in{background:#0B1A16;color:#EAF6F2;border-color:rgba(255,25
   <nav class="tabbar" id="tabbar"></nav>
 </div>
 <div id="adhanOv" hidden role="dialog" aria-modal="true" aria-label="وقت الصلاة"><div class="adh-card" id="adhCard"></div></div>
+<dialog id="p90Moment" dir="rtl" aria-labelledby="p90MomentTitle" aria-describedby="p90MomentBody"></dialog>
 <div class="offbar" id="offbar" hidden></div>
 <div id="toast" hidden></div>
 <div id="p90hold" hidden aria-hidden="true"></div>
@@ -4529,10 +4565,10 @@ var PrayerCalc = (function () {
 
     /* ورد القرآن حسب المرحلة */
     var QURAN = phase === 'rajab'
-      ? { k: 'quran20', l: 'قرآن ٢٠ صفحة', d: 45 }
+      ? { k: 'quran20', l: 'القرآن الكريم', d: 45 }
       : (phase === 'shaban' || phase === 'ramadan')
-        ? { k: 'quran30', l: 'قرآن ٣٠ صفحة', d: 70 }
-        : { k: 'quran10', l: 'قرآن ١٠ صفحات', d: 25 };
+        ? { k: 'quran30', l: 'القرآن الكريم', d: 70 }
+        : { k: 'quran10', l: 'القرآن الكريم', d: 25 };
 
     /* في يوم صيام مفيش فطار ولا غدا في النهار — بيتحولوا لراحة */
     var LUNCH = fasting ? { k: 'rest1', l: 'راحة', d: 45, a: false } : { k: 'lunch', l: 'غدا وراحة', d: 45, a: false };
@@ -5797,7 +5833,7 @@ var MQ=(function(){
     var newPage=!x.read[page];x.read[page]=1;
     var qbs=blocksOf(day).filter(function(b){return b.k.indexOf('quran')===0;});
     var target=quranTargetOf(qbs), count=pagesOf(day);
-    if(!wasRead && target && count<target){setPages(day,count+1);if(count+1===target){qbs.forEach(function(b){if(!isDone(day,b.k))toggle(day,b.k);});}}
+    if(!wasRead && target && count<target){recordWard(day,count+1,target,qbs,false);}
     if(newPage){
       if(!db.juz)db.juz={};
       for(var j=locate(J,P[page-1]);j<=locate(J,P[page]-1);j++){
@@ -6044,11 +6080,26 @@ var MQ=(function(){
   }
   function ticksOf(s) { return db.ticks[s] || (db.ticks[s] = []); }
   function isDone(s, k) { return ticksOf(s).indexOf(k) >= 0; }
-  function toggle(s, k) { var a = ticksOf(s), i = a.indexOf(k); if (i >= 0) a.splice(i, 1); else a.push(k); save();
-    if (isDone(s, k)) sfxCheck(s);
-    Sync.pushCheck(s, k, isDone(s, k), actsOf(s).length); }
+  function toggle(s, k, inBatch) {
+    var before = inBatch ? null : momentBefore(s);
+    var a = ticksOf(s), i = a.indexOf(k);
+    if (i >= 0) a.splice(i, 1); else a.push(k);
+    save();
+    Sync.pushCheck(s, k, i < 0, actsOf(s).length);
+    return before && momentAfter(s, before, i < 0);
+  }
   function pagesOf(s) { return db.pages[s] || 0; }
   function setPages(s, n) { db.pages[s] = Math.max(0, n); save(); Sync.pushPages(s, db.pages[s]); }
+  function recordWard(s, n, target, rows, uncheckPartial) {
+    var before = momentBefore(s), prev = pagesOf(s), checked = false;
+    setPages(s, n);
+    rows.forEach(function (b) {
+      var done = isDone(s, b.k);
+      if (n >= target && !done) { toggle(s, b.k, true); checked = true; }
+      if (uncheckPartial && n < target && done) toggle(s, b.k, true);
+    });
+    momentAfter(s, before, checked || n > prev);
+  }
 
   function blocksOf(s, raw) {
     var p = prayer(s), m = meta(s);
@@ -6536,8 +6587,11 @@ var MQ=(function(){
   window.__p90openDay = function (s) { S.admin = false; S.tab = 'today'; S.dayView = s || null; S.adhDay = null; render(); };
   window.__p90hadithRead = function () {
     var t = todayISO();
-    if (!db.ticks[t]) db.ticks[t] = [];
-    if (db.ticks[t].indexOf('hadith') < 0) { db.ticks[t].push('hadith'); save(); }
+    if (!isDone(t, 'hadith')) {
+      var before = momentBefore(t);
+      ticksOf(t).push('hadith'); save();
+      momentAfter(t, before, true);
+    }
   };
 
   function loginView() {
@@ -6697,7 +6751,7 @@ var MQ=(function(){
     h += '<div class="sec"><div class="sec-head"><h2>بعد المهام</h2><span class="meta">نفس البلوكات، مرتّبة بالأهم</span></div><div class="list">';
     if (!isOther) h += qLegendsRow(s);
     if (target) {
-      h += '<div class="rowlink"><span class="ico">' + I.book + '</span><span class="tx"><b>قرآن النهاردة</b><small>الهدف ' + ar(target) + ' صفحة · خلّصت ' + ar(pg) + ' من ' + ar(target) + '</small></span>' +
+      h += '<div class="rowlink"><span class="ico">' + I.book + '</span><span class="tx"><b>القرآن الكريم</b></span>' +
         '<span class="qstep"><button class="qmini" type="button" data-q="-1" aria-label="صفحة أقل"' + (pg <= 0 ? ' disabled' : '') + '>-</button><button class="qmini" type="button" data-q="1" aria-label="صفحة أكتر"' + (pg >= target ? ' disabled' : '') + '>+</button></span>' +
         '<button class="go" type="button" data-goto="quran" data-qday="' + esc(s) + '" aria-label="افتح المصحف">' + I.back + '</button></div>';
     }
@@ -6746,10 +6800,9 @@ var MQ=(function(){
     if(b.k.indexOf('quran')!==0 || !b._t)return task;
     var ward=wardRange(s,b._t);
     if(!ward)return task;
-    var end=(ward.start+ward.count-2)%604+1;
     var drag=' data-tok="'+b._t+'" data-seg="'+b._g+'"';
     return '<div class="task mqWardRow"'+drag+'>'+task.replace((b._t ? ' data-tok="' + b._t + '" data-seg="' + b._g + '"' : ''),'')+
-      '<div class="mqWardFoot"><span>صفحات الورد: '+ar(ward.start)+' إلى '+ar(end)+(end<ward.start?' · من أول المصحف بعد ٦٠٤':'')+'</span>'+
+      '<div class="mqWardFoot">'+
       '<button type="button" data-goto="quran" data-qday="'+esc(s)+'" data-qward="'+esc(b._t)+'">افتح في المصحف</button></div></div>';
   }
 
@@ -8121,15 +8174,15 @@ var P90_MC = 0;
   }
   function zinc(s, g, i) {
     var a = zarr(s, g), it = zdata(g)[i];
-    if (!it) return 0;
+    if (!it) return { count: 0, moment: false };
     var tgt = it.c || 1;
     var was = a[i];
     if (a[i] < tgt) a[i]++;
     zsave();
-    if (was < tgt && a[i] >= tgt) sfx('dhikr');
     var k = zkeyOf(g);
-    if (k && zgroupDone(s, g) && !isDone(s, k)) toggle(s, k);
-    return a[i];
+    var moment = k && zgroupDone(s, g) && !isDone(s, k) && toggle(s, k);
+    if (!moment && was < tgt && a[i] >= tgt) sfx('dhikr');
+    return { count: a[i], moment: moment };
   }
 
   function zkRow(s, b) {
@@ -8370,11 +8423,7 @@ var P90_MC = 0;
         var qbs = blocksOf(s).filter(function (x) { return x.k.indexOf('quran') === 0; });
         var target = quranTargetOf(qbs);
         var n = Math.max(0, Math.min(target, pagesOf(s) + (+b.dataset.q)));
-        setPages(s, n);
-        for (var qi = 0; qi < qbs.length; qi++) {
-          if (n >= target && !isDone(s, qbs[qi].k)) toggle(s, qbs[qi].k);
-          if (n < target && isDone(s, qbs[qi].k)) toggle(s, qbs[qi].k);
-        }
+        recordWard(s, n, target, qbs, true);
         render();
       });
     });
@@ -8429,7 +8478,7 @@ var P90_MC = 0;
     Array.prototype.forEach.call(view.querySelectorAll('[data-zc]'), function (b) {
       b.addEventListener('click', function () {
         var s = S.adhDay || todayISO(), g = b.dataset.g, i = +b.dataset.zc;
-        var c = zinc(s, g, i), it = zdata(g)[i], tgt = it ? (it.c || 1) : 1;
+        var result = zinc(s, g, i), c = result.count, it = zdata(g)[i], tgt = it ? (it.c || 1) : 1;
         b.querySelector('b').textContent = ar(c);
         var card = b.closest ? b.closest('.zk') : null;
         if (card && c >= tgt) card.classList.add('done');
@@ -8438,7 +8487,7 @@ var P90_MC = 0;
         var bar = document.querySelector('.zkprog .bar i'); if (bar) bar.style.width = pct + '%';
         var lab = document.querySelector('.zkprog span'); if (lab) lab.textContent = ar(pct) + '%';
         var mt = document.querySelector('.sec-head .meta'); if (mt) mt.textContent = ar(pr.done) + ' من ' + ar(pr.total);
-        if (c === tgt && navigator.vibrate) { try { navigator.vibrate(10); } catch (e) {} }
+        if (!result.moment && c === tgt && navigator.vibrate) { try { navigator.vibrate(10); } catch (e) {} }
       });
     });
     Array.prototype.forEach.call(view.querySelectorAll('[data-mulk]'), function (b) {
@@ -9775,14 +9824,65 @@ var P90_MC = 0;
     } catch (e) {}
   }
 
-  // إتمام يوم كامل أو كسر رقم السلسلة
-  function sfxCheck(s) {
-    try {
-      if (!isComplete(s)) return;
-      var st = streak(), best = db.sfxBest || 0;
-      if (st > best) { db.sfxBest = st; save(); }
-      sfx('achievement');
-    } catch (e) {}
+  /* لحظة الإنجاز: احسب الفرق حوالين فعل الطالب نفسه، مش وقت التحميل أو المزامنة. */
+  function momentBefore(day) {
+    if (!db.student) return null;
+    return { complete: isComplete(day), badges: badgeDefs().filter(function (b) { return b.v >= b.goal; }) };
+  }
+  function momentAfter(day, before, advanced) {
+    if (!before) return false;
+    var seen = db.moments || (db.moments = { days: {}, badges: {} });
+    var changed = false;
+    function remember(map, key) {
+      if (map[key]) return false;
+      map[key] = 1; changed = true; return true;
+    }
+    // سجّل اللي كان مكتمل قبل الحركة دي، حتى لو الحركة هتشيل علامة أو تنقص صفحة.
+    if (before.complete && day <= todayISO()) remember(seen.days, day);
+    before.badges.forEach(function (b) { remember(seen.badges, b.id); });
+    var complete = advanced && !before.complete && day <= todayISO() &&
+      isComplete(day) && remember(seen.days, day);
+    var badges = advanced ? badgeDefs().filter(function (b) {
+      return b.v >= b.goal && remember(seen.badges, b.id);
+    }) : [];
+    var st = complete ? streak() : 0;
+    if (st > (db.sfxBest || 0)) { db.sfxBest = st; changed = true; }
+    if (changed) save();
+    if (!complete && !badges.length) return false;
+    showMoment(day, complete, st, badges);
+    try { if (navigator.vibrate) navigator.vibrate(complete ? [32, 56, 48] : 28); } catch (e) {}
+    sfx('achievement');
+    return true;
+  }
+  function showMoment(day, complete, st, badges) {
+    var box = document.getElementById('p90Moment');
+    if (!box) return;
+    var title = complete ? (day === todayISO() ? 'خلّصت مهام النهاردة!' : 'خلّصت مهام اليوم!') :
+      (badges.length === 1 ? badges[0].name : 'شارات جديدة!');
+    var kicker = complete ? 'يوم مكتمل · ' + ar(idxOf(day) + 1) + ' من ' + ar(LAST) :
+      (badges.length === 1 ? 'شارة جديدة' : 'إنجاز جديد');
+    var text = complete ? 'علّمت على كل مهام اليوم.' : 'الإنجاز اتضاف لشاراتك.';
+    var streakUnit = st === 0 ? 'مفيش سلسلة شغّالة دلوقتي' : st === 1 ? 'يوم واحد' :
+      st === 2 ? 'يومين ورا بعض' : st <= 10 ? 'أيام ورا بعض' : 'يوم ورا بعض';
+    box.innerHTML = '<div class="p90m-inner"><div class="p90m-seal" aria-hidden="true">' +
+      (complete ? I.check : (I[(badges[0] || {}).ico] || I.spark)) + '</div><p class="p90m-kicker">' + kicker +
+      '</p><h2 id="p90MomentTitle">' + esc(title) + '</h2><div id="p90MomentBody"><p class="p90m-text">' + text + '</p>' +
+      (complete ? '<div class="p90m-streak"><strong>' + ar(st) + '</strong><span><b>سلسلتك الحالية</b><small>' +
+        streakUnit + '</small></span></div>' : '') +
+      (badges.length && (complete || badges.length > 1) ? '<ul class="p90m-badges">' + badges.map(function (b) {
+        return '<li><span aria-hidden="true">' + (I[b.ico] || I.spark) + '</span>' + esc(b.name) + '<small>شارة جديدة</small></li>';
+      }).join('') + '</ul>' : '') +
+      '</div><button autofocus type="button" class="p90m-close">كمّل</button></div>';
+    var close = box.querySelector('.p90m-close');
+    close.addEventListener('click', function () {
+      if (typeof box.close === 'function') box.close(); else box.removeAttribute('open');
+    });
+    if (!box.hasAttribute('open')) {
+      if (typeof box.showModal === 'function') {
+        try { box.showModal(); } catch (e) { return; }
+      } else { box.classList.add('p90m-fallback'); box.setAttribute('open', ''); }
+    }
+    close.focus({ preventScroll: true });
   }
 
   function setSfxMuted(v) {
@@ -19133,6 +19233,7 @@ html.dark .nb-ic{background:rgba(105,223,183,.14);color:#69DFB7}
 .list>.mqlink:last-child{border-bottom:0}
 .qmini{width:30px;height:30px;border-radius:9px;border:1px solid rgba(12,65,55,.18);background:#fff;color:var(--ink);font-size:16px;line-height:1;display:grid;place-items:center}
 .qmini[disabled]{opacity:.4}
+html.dark .qmini{background:#204236;border-color:#35574C;color:#EAF6F1}
 .qstep{display:flex;gap:6px;flex:0 0 auto}
 .me-seg{display:flex;gap:4px;background:rgba(15,122,95,.10);border-radius:13px;padding:4px;margin:0 18px 14px}
 .me-seg button{flex:1;text-align:center;font-size:12.5px;color:var(--muted);padding:8px 0;border-radius:9px;border:0;background:transparent}
