@@ -6001,6 +6001,89 @@ var MQ=(function(){
   return {html:html,bind:bind,unmount:unmount,startDay:startDay,readCount:readCount,reset:reset};
 })();
 
+  /* Settings shadow only; no influence on schedule, personal progress or scoring. */
+/* Unloaded review build. No prompt, lookup, network request, or localStorage access on import. */
+(function(root){
+  'use strict';
+  var FIRST='2026-12-10', LAST='2027-03-09';
+  var IDS=['alexandria','cairo','giza','tanta','mansoura','port-said','ismailia','assiut','luxor','aswan','matrouh'];
+  function dayOK(d) {
+    return typeof d==='string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && d>=FIRST && d<=LAST &&
+      Number.isFinite(Date.parse(d)) && new Date(d).toISOString().slice(0,10)===d;
+  }
+  function dates(a){return Array.from(new Set(a.filter(dayOK))).sort();}
+  function profileOf(db, cities, subjects, includeNonSchoolDates){
+    if (!Array.isArray(cities) || cities.length!==IDS.length || !Array.isArray(subjects)) return null;
+    var p=db.place;
+    var c=p ? cities.findIndex(function(x){return x.lat===p.lat && x.lon===p.lon && p.tz===2;}) : 0;
+    if(c<0 || !IDS[c]) return null;
+    var examDates=dates(subjects.map(function(s){return s.d;}));
+    var h=db.exams;
+    if(!examDates.length && h && h.from && h.to && h.from<=h.to) {
+      var lo=h.from<FIRST?FIRST:h.from, hi=h.to>LAST?LAST:h.to;
+      if (dayOK(lo) && dayOK(hi) && lo<=hi) for(var t=Date.parse(lo); t<=Date.parse(hi); t+=86400000) examDates.push(new Date(t).toISOString().slice(0,10));
+      else if(!(h.to<FIRST || h.from>LAST)) return null;
+    }
+    var p90={city:IDS[c],exam_dates:examDates};
+    if(includeNonSchoolDates===true) p90.holidays=dates(Object.keys(db.holidays||{}).filter(function(d){return !!db.holidays[d];}));
+    return p90;
+  }
+  function create(opts) {
+    var enabled=opts.enabled===true; // Explicit opt-in by integrator; not wired in production.
+    var same=null, busy=null, queued=false, lastOpenAttempt=null;
+    function request(reason){
+      if(!enabled || !opts.hasAuthenticatedStudent() || !opts.hasCollectionGrant()) return Promise.resolve({status:'off'});
+      if(reason!=='open' && reason!=='save') return Promise.resolve({status:'ignored'});
+      var today=opts.cairoDate();
+      if(!dayOK(today)) return Promise.resolve({status:'outside_plan'});
+      if(reason==='open' && lastOpenAttempt===today) return Promise.resolve({status:'already_checked'});
+      if(busy) { if(reason==='save') queued=true; return busy; }
+      if(reason==='open') lastOpenAttempt=today;
+      var p=opts.settings();
+      if(!p) return Promise.resolve({status:'unsupported_profile'});
+      var serialized=JSON.stringify(p);
+      if(serialized===same) return Promise.resolve({status:'unchanged'});
+      busy=Promise.resolve().then(function(){
+        if(!opts.hasAuthenticatedStudent() || !opts.hasCollectionGrant()) return {status:'off'};
+        return opts.send(p); // same-origin session integration supplied separately; p contains three fields only
+      }).then(function(r){if(r && (r.status==='ok'||r.status==='unchanged')) same=serialized;return r;}, function(){return {status:'retry_later'};});
+      busy.then(function(){busy=null;if(queued){queued=false;request('save');}},function(){busy=null;queued=false;});
+      return busy;
+    }
+    return {request:request};
+  }
+  var api=Object.freeze({create:create,profileOf:profileOf});
+  if(typeof module==='object' && module.exports) module.exports=api;
+  else root.Plan90VerifiedSettings=api;
+})(typeof window==='object' ? window : {});
+
+  var p90ShadowState = null;
+  function p90ShadowRequest(reason) {
+    try {
+      if (!db.student || !db.token || !Sync.on() || !navigator.onLine) return;
+      var token=db.token, now=new Date(), cairo=new Intl.DateTimeFormat('en-CA', {
+        timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'
+      }).format(now);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(cairo)) return;
+      var state=p90ShadowState;
+      if (!state || state.token!==token || state.day!==cairo) {
+        state=p90ShadowState={token:token,day:cairo,pending:null,client:null,cap:null};
+      }
+      if (state.client) { state.client.request(reason).catch(function(){}); return; }
+      if (state.pending || state.cap==='off') return;
+      state.pending=Sync.rpc('p90_shadow_capability',{p_token:token}).then(function(r){
+        if (db.token!==token || p90ShadowState!==state) return;
+        if (!r || r.status!=='ok') { state.cap='off'; return; }
+        var allowHolidays=state.holidaysOn=r.include_holidays===true;
+        state.client=window.Plan90VerifiedSettings.create({enabled:true,cairoDate:function(){return cairo;},
+          hasAuthenticatedStudent:function(){return db.token===token && !!db.student;},
+          hasCollectionGrant:function(){return p90ShadowState===state;},
+          settings:function(){return window.Plan90VerifiedSettings.profileOf(db,PrayerCalc.CITIES,subjectsList(),allowHolidays);},
+          send:function(p){return Sync.rpc('p90_shadow_send',{p_token:token,p_profile:p});}});
+        return state.client.request(reason);
+      }).catch(function(){}).then(function(){state.pending=null;});
+    } catch(e) {}
+  }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
   /* رقم الموبايل بس: أي قيمة مش رقم بترجع فاضية (الإيميل مش رقم) */
   function asPhone(v) {
@@ -6013,6 +6096,7 @@ var MQ=(function(){
     if (!db.holidays) db.holidays = {};
     if (on) db.holidays[s] = 1; else delete db.holidays[s];
     save();
+    if (p90ShadowState && p90ShadowState.holidaysOn) p90ShadowRequest('save');
   }
   function holidayBlocks(list) {
     var out = [];
@@ -6593,7 +6677,7 @@ var MQ=(function(){
       db.pendingName = '';
       save(); sfx('signature'); S.tab = 'today'; S.dayView = null; legacy = null;
       render(); window.scrollTo(0, 0);
-      if (Sync.on()) Sync.pull(function () { render(); });
+      if (Sync.on()) Sync.pull(function (ok) { if(ok) p90ShadowRequest('open'); render(); });
     };
 
     var go = document.getElementById('go');
@@ -9625,12 +9709,14 @@ var P90_MC = 0;
       var r = collect();
       if (r.err) { showErr(r.err); return; }
       store(r.items);
+      p90ShadowRequest('save');
       EX_ERR = ''; S.slots = null;
       render(); window.scrollTo(0, 0);
     });
     var none = document.getElementById('subNone');
     if (none) none.addEventListener('click', function () {
       store([]);
+      p90ShadowRequest('save');
       EX_ERR = ''; S.slots = null;
       render(); window.scrollTo(0, 0);
     });
@@ -11479,6 +11565,7 @@ var P90_MC = 0;
       var c = PrayerCalc.CITIES[+citySel.value] || PrayerCalc.CITIES[0];
       db.place = { n: c.n, lat: c.lat, lon: c.lon, tz: 2 };
       save();
+      p90ShadowRequest('save');
       render();
       window.scrollTo(0, 0);
     });
@@ -11568,7 +11655,7 @@ var P90_MC = 0;
 
   Sync.attach({ get: function () { return db; }, save: save, render: render });
   if (Sync.on() && db.student && db.token) {
-    Sync.pull(function (ok) { if (ok) render(); });
+    Sync.pull(function (ok) { if (ok) { render(); p90ShadowRequest('open'); } });
   }
   if (Sync.on() && db.token) {
     Sync.passState(function (st) {
