@@ -8,7 +8,7 @@
    ========================================================================== */
 'use strict';
 
-var VERSION = 'plan90-v18-2026-12-13-themes';
+var VERSION = 'plan90-v19-2026-12-16-purpose-strip';
 var CORE = [
   './',
   './index.html',
@@ -23,6 +23,11 @@ var CORE = [
   './audio/achievement.m4a',
   /* نص المصحف وخط أميري بقوا جوّه index.html نفسه (data URI + بلوك #mqText)،
      فمش محتاجين نحمّلهم هنا تاني — المصحف بيفتح أوفلاين من غير أي ملف إضافي. */
+  /* شريط صور الغرض في أول شاشة الدخول */
+  './img/purpose-1.webp',
+  './img/purpose-2.webp',
+  './img/purpose-3.webp',
+  './img/purpose-4.webp',
   './manifest.webmanifest',
   './apple-touch-icon.png',
   './icon-192.png',
